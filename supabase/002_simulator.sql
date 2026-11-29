@@ -116,8 +116,8 @@ $$;
 -- ---------- 3. 가격 시나리오 ----------
 -- p_d = 시뮬레이션 '오늘'(0)로부터 며칠 전인가. 음수는 앞으로 올 날짜(하루 지나기).
 --   real      진짜 할인 : 한동안 정가 → 1차 할인(88%) → 본 할인(60~75%). 앞으로 최저가를 한 번 더 갱신
---   inflated  부풀림    : 정가를 1.8~2.4배로 부풀리고, 실제로는 늘 시장가 근처(±3%)에 팔린다
---   steady    보통      : 정가의 96.5~98.5% 사이에서 조금씩 흔들린다
+--   inflated  부풀림    : 정가를 1.8~2.4배로 부풀리고, 실제로는 늘 시장가 근처(±3%)에 팔린다 (2주마다 조금 바뀜)
+--   steady    보통      : 정가의 96.5~98.5% 사이에서 1주마다 조금씩 흔들린다
 --   flash     반짝 특가 : 평소엔 정가, 시뮬레이션 1~2일 뒤에 38% 특가
 create or replace function public.sim_sale_price(p_scn text, p_seed int, p_d int, p_list int, p_market int)
 returns int language plpgsql immutable as $$
@@ -129,9 +129,9 @@ declare
   r     numeric;
 begin
   if p_scn = 'inflated' then
-    r := p_market * (0.97 + n * 0.06);
+    r := p_market * (0.97 + sim_noise(p_seed, floor(p_d / 14.0)::int) * 0.06);   -- 2주마다 바뀐다
   elsif p_scn = 'steady' then
-    r := p_list * (0.965 + n * 0.02);
+    r := p_list * (0.965 + sim_noise(p_seed, floor(p_d / 7.0)::int) * 0.02);     -- 1주마다 바뀐다
   elsif p_scn = 'real' then
     r := p_list * case
            when p_d > p1  then 1.0

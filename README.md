@@ -16,8 +16,12 @@
 Supabase SQL Editor에서 차례로 실행합니다.
 1. `supabase/schema.sql` 전체
 2. `supabase/002_simulator.sql` 전체
-3. `select sim_seed();` (가상 상품 171개와 90일치 가격 기록 생성)
-4. 시연 중에는 `select sim_next_day();` (하루 지나기), 처음부터 다시 하려면 `select sim_seed(90, true);`
+3. `supabase/003_web.sql` 전체 (웹 목록용 뷰)
+4. `select sim_seed();` (가상 상품 171개와 90일치 가격 기록 생성)
+5. 시연 중에는 웹의 "하루 지나기" 버튼(또는 `select sim_next_day();`), 처음부터 다시 하려면 `select sim_seed(90, true);`
+
+## 웹 실행과 배포
+[`web/README.md`](web/README.md)에 로컬 실행과 Vercel 배포 방법이 있습니다.
 
 ## 문서
 | 문서 | 내용 |
@@ -44,8 +48,8 @@ Supabase SQL Editor에서 차례로 실행합니다.
 1차 목업(클린 커머스, 대시보드, 팩트체크)은 `mockups/v1/`에 있습니다.
 
 
-## 기술 스택 (계획)
-Next.js + TypeScript + Tailwind · Supabase(PostgreSQL, Auth, Realtime, SQL 시뮬레이터) · Vercel · OpenAI API
+## 기술 스택
+Next.js 15 + TypeScript · Supabase(PostgreSQL, Auth, Realtime, SQL 시뮬레이터) · Vercel · OpenAI API
 
 ## 폴더
 ```
@@ -53,7 +57,7 @@ docs/       기획·설계 문서
 mockups/    HTML 목업 3종 (v1/ 은 1차 목업)
 supabase/   schema.sql (DB 스키마, 함수, RLS), 002_simulator.sql (데모 가격 시뮬레이터)
 scripts/    데이터 소스 확인 스크립트 (실제 수집이 가능한 곳을 찾을 때 사용)
-web/        (예정) Next.js 웹
+web/        Next.js 웹 (목록, 상세, 로그인, 찜, 관심 상품, 알림, AI 요약·정규화)
 ```
 
 비상업적 학습 프로젝트입니다. 상품 정보의 저작권은 각 쇼핑몰에 있습니다.
