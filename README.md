@@ -18,9 +18,10 @@ Supabase SQL Editor에서 차례로 실행합니다.
 2. `supabase/002_simulator.sql` 전체
 3. `supabase/003_web.sql` 전체 (웹 목록용 뷰)
 4. `supabase/004_security.sql` 전체 (공개 배포 전 권한 잠금)
-5. `select sim_seed();` (가상 상품 171개와 90일치 가격 기록 생성)
-6. 시연할 계정을 관리자로 등록 (`web/README.md` 2절)
-7. 시연 중에는 웹의 "하루 지나기" 버튼(관리자만)(또는 `select sim_next_day();`), 처음부터 다시 하려면 `select sim_seed(90, true);`
+5. `supabase/005_grants.sql` 전체 (웹에 필요한 권한만 부여)
+6. `select sim_seed();` (가상 상품 171개와 90일치 가격 기록 생성)
+7. 시연할 계정을 관리자로 등록 (`web/README.md` 2절)
+8. 시연 중에는 웹의 "하루 지나기" 버튼(관리자만)(또는 `select sim_next_day();`), 처음부터 다시 하려면 `select sim_seed(90, true);`
 
 ## 웹 실행과 배포
 [`web/README.md`](web/README.md)에 로컬 실행과 Vercel 배포 방법이 있습니다.
