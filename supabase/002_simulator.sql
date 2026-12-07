@@ -169,7 +169,7 @@ begin
     end if;
     delete from products where is_demo;          -- 가격 기록, 통계, 찜, 관심 상품, 알림도 함께 지워진다
     delete from models   where is_demo;
-    delete from sim_state;
+    delete from sim_state where id = 1;
   end if;
 
   -- (1) 모델 목록: 품목 23종 x 색 3가지 = 69개 모델
@@ -230,7 +230,8 @@ begin
   update _sim_products set list = case scn
       when 'inflated' then round(market * (1.8 + sim_noise(seed, 5) * 0.6) / 1000) * 1000
       when 'steady'   then round(market * (1.0 + sim_noise(seed, 5) * 0.1) / 1000) * 1000
-      else market end;
+      else market end
+  where true;
 
   -- 쇼핑몰마다 상품명 표기가 다르다. 데모몰C는 품번이 없어서 model_id 를 비워 둔다 (AI 정규화 대상)
   insert into products (platform, external_id, model_id, name, brand, category, list_price, current_price,
@@ -298,7 +299,7 @@ begin
   from price_history h
   where h.product_id = p.id and h.collected_date = v_next and p.is_demo;
 
-  update sim_state set last_date = v_next;
+  update sim_state set last_date = v_next where id = 1;   -- Supabase 는 웹 요청에서 WHERE 없는 UPDATE 를 막는다
   perform refresh_product_stats();
 
   select count(*) into v_lows

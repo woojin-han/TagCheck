@@ -6,8 +6,9 @@ SQL Editor에서 차례로 실행합니다. 이미 실행한 파일도 다시 �
 2. `supabase/002_simulator.sql`
 3. `supabase/003_web.sql`
 4. `supabase/004_security.sql` (공개 배포 전 권한 잠금)
-5. `select sim_seed(90, true);`
-6. 확인: `select count(*) from product_cards;` → **171**
+5. `supabase/005_grants.sql` (웹에 필요한 권한만 명시적으로 부여)
+6. `select sim_seed(90, true);`
+7. 확인: `select count(*) from product_cards;` → **171**
 
 Authentication 설정:
 - **Sign In / Providers → Email**: 비밀번호 최소 길이를 **8**로 맞춥니다.
