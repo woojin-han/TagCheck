@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 택체크 (TagCheck) DB 스키마 · Supabase(PostgreSQL)
--- Supabase 대시보드 → SQL Editor 에 통째로 붙여넣고 실행
+-- Supabase 대시보드 → SQL Editor 에 통째로 붙여넣고 실행 (여러 번 실행해도 안전)
 -- =====================================================================
 
 -- ---------- 1. 회원 프로필 (auth.users 는 Supabase 가 관리) ----------
@@ -118,6 +118,10 @@ create table if not exists public.crawl_runs (
   product_count  integer not null default 0,
   error          text
 );
+
+-- 예전 버전의 schema.sql 로 이미 만든 테이블에도 새 열을 붙인다
+alter table public.models   add column if not exists is_demo boolean not null default false;
+alter table public.products add column if not exists is_demo boolean not null default false;
 
 -- =====================================================================
 -- 목록 화면용 뷰 (상품 + 통계)
@@ -260,19 +264,35 @@ alter table public.notifications enable row level security;
 alter table public.crawl_runs    enable row level security;
 
 -- 상품 데이터: 누구나 읽기 (쓰기는 service_role 키를 쓰는 수집기만, RLS 우회)
+drop policy if exists "public read" on public.models;
 create policy "public read" on public.models        for select using (true);
+drop policy if exists "public read" on public.products;
 create policy "public read" on public.products      for select using (true);
+drop policy if exists "public read" on public.price_history;
 create policy "public read" on public.price_history for select using (true);
+drop policy if exists "public read" on public.product_stats;
 create policy "public read" on public.product_stats for select using (true);
 
 -- 내 데이터만
+drop policy if exists "own profile" on public.profiles;
 create policy "own profile"  on public.profiles for select using (id = auth.uid());
+drop policy if exists "own profile u" on public.profiles;
 create policy "own profile u" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
 
+drop policy if exists "own wish" on public.wishlists;
 create policy "own wish"   on public.wishlists  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "own watch" on public.watchlists;
 create policy "own watch"  on public.watchlists for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "own noti r" on public.notifications;
 create policy "own noti r" on public.notifications for select using (user_id = auth.uid());
+drop policy if exists "own noti u" on public.notifications;
 create policy "own noti u" on public.notifications for update using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- 실시간 알림 구독
-alter publication supabase_realtime add table public.notifications;
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables
+                 where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'notifications') then
+    alter publication supabase_realtime add table public.notifications;
+  end if;
+end $$;
