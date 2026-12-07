@@ -26,6 +26,17 @@ Supabase SQL Editor에서 차례로 실행합니다.
 ## 웹 실행과 배포
 [`web/README.md`](web/README.md)에 로컬 실행과 Vercel 배포 방법이 있습니다.
 
+## AI 활용 (Codex 스킬)
+이 저장소에는 OpenAI Codex가 읽는 프로젝트 안내(`AGENTS.md`)와 스킬 3개(`.agents/skills/`)가 있습니다. Codex에서 `$스킬이름`으로 부릅니다.
+
+| 스킬 | 하는 일 |
+|---|---|
+| `$tagcheck-demo-reset` | 시연 전 데이터 초기화와 시연 흐름 점검 (확인 SQL과 기대값 포함) |
+| `$tagcheck-supabase-change` | DB 변경 규칙. 배포 중 실제로 겪은 오류 3가지를 피하는 방법과 로컬 검증 절차 |
+| `$tagcheck-ui-component` | 확정 디자인의 색, 글꼴, 클래스, 문구, 보안 규칙을 지켜 화면 만들기 |
+
+서비스 안에서는 OpenAI API로 "지금 사도 될까?" 한 줄 요약과 품번 정규화를 합니다 (`web/app/api/`).
+
 ## 문서
 | 문서 | 내용 |
 |---|---|
