@@ -242,7 +242,10 @@ create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   insert into profiles (id, nickname)
-  values (new.id, coalesce(new.raw_user_meta_data->>'nickname', split_part(new.email, '@', 1)));
+  values (new.id, coalesce(
+    nullif(left(trim(new.raw_user_meta_data->>'nickname'), 20), ''),
+    case when char_length(split_part(new.email, '@', 1)) between 2 and 20 then split_part(new.email, '@', 1) end,
+    'user_' || left(new.id::text, 8)));   -- 닉네임 규칙(2~20자)에 맞지 않으면 기본값
   return new;
 end $$;
 
