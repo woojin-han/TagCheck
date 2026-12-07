@@ -16,7 +16,7 @@ const ListIcon = () => (
 );
 
 export default function Header() {
-  const { session, nickname, notis, unread, markRead, signOut, reloadNotis } = useApp();
+  const { session, nickname, isAdmin, notis, unread, markRead, signOut, reloadNotis } = useApp();
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const [bell, setBell] = useState(false);
@@ -63,7 +63,7 @@ export default function Header() {
               <Link href="/me">마이 (관심 상품, 찜, 알림)</Link>
               {session ? (
                 <>
-                  <button type="button" onClick={nextDay} disabled={busy}>{busy ? '계산 중…' : '하루 지나기 (시연용)'}</button>
+                  {isAdmin && <button type="button" onClick={nextDay} disabled={busy}>{busy ? '계산 중…' : '하루 지나기 (관리자)'}</button>}
                   <button type="button" onClick={() => { signOut(); router.push('/'); }}>로그아웃</button>
                 </>
               ) : (

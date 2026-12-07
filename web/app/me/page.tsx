@@ -16,7 +16,7 @@ type Tab = 'watch' | 'wish' | 'noti';
 function Me() {
   const router = useRouter();
   const params = useSearchParams();
-  const { ready, session, nickname, wishes, notis, unread, markRead, reloadNotis } = useApp();
+  const { ready, session, nickname, isAdmin, wishes, notis, unread, markRead, reloadNotis } = useApp();
   const [tab, setTab] = useState<Tab>((params.get('tab') as Tab) || 'watch');
   const [cards, setCards] = useState<Map<number, ProductCard>>(new Map());
   const [watches, setWatches] = useState<Watch[]>([]);
@@ -74,12 +74,12 @@ function Me() {
   return (
     <section className="me">
       <h1>{nickname || '내'} 행거</h1>
-      <div className="card tools-card" style={{ marginTop: 10 }}>
-        <p><b>시연 도구.</b> "하루 지나기"를 누르면 다음 날 가격이 생기고, 관심 상품 조건에 맞으면 알림이 옵니다. 새 최저가는 4번째까지 나와요.</p>
+      {isAdmin && <div className="card tools-card" style={{ marginTop: 10 }}>
+        <p><b>시연 도구 (관리자만 보여요).</b> "하루 지나기"를 누르면 다음 날 가격이 생기고, 관심 상품 조건에 맞으면 알림이 옵니다. 새 최저가는 4번째까지 나와요.</p>
         <button className="btn orange" type="button" onClick={nextDay} disabled={!!busy}>{busy === 'day' ? '계산 중…' : '하루 지나기'}</button>
         <button className="btn line" type="button" onClick={normalize} disabled={!!busy}>{busy === 'ai' ? 'AI가 맞추는 중…' : 'AI 품번 정규화 실행'}</button>
         {msg && <div className={msg.ok ? 'okbox' : 'errbox'} style={{ flexBasis: '100%' }}>{msg.text}</div>}
-      </div>
+      </div>}
 
       <div className="tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'watch'} className={tab === 'watch' ? 'on' : ''} onClick={() => setTab('watch')}>관심 상품 {watches.length}</button>

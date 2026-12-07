@@ -107,6 +107,16 @@ create table if not exists public.sim_products (
 alter table public.sim_state    enable row level security;
 alter table public.sim_products enable row level security;
 
+-- 관리자 목록: 웹에서 "하루 지나기", "AI 품번 정규화"를 쓸 수 있는 사용자.
+-- 추가는 SQL Editor 에서만 한다:  insert into app_admins (user_id) select id from auth.users where email = '내 이메일';
+create table if not exists public.app_admins (
+  user_id    uuid primary key references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.app_admins enable row level security;
+drop policy if exists "own admin row" on public.app_admins;
+create policy "own admin row" on public.app_admins for select using (user_id = auth.uid());   -- 내가 관리자인지만 볼 수 있다
+
 -- ---------- 2. 같은 입력이면 같은 값이 나오는 난수 (0 이상 1 미만) ----------
 create or replace function public.sim_noise(a bigint, b bigint)
 returns numeric language sql immutable as $$
@@ -265,11 +275,18 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_anchor date; v_last date; v_next date; v_rows int; v_lows int; v_notis int;
 begin
+  -- 웹(로그인 사용자)에서 부를 때는 관리자만. SQL Editor 와 service_role 은 auth.uid() 가 비어 있어 통과한다
+  if auth.uid() is not null and not exists (select 1 from app_admins where user_id = auth.uid()) then
+    raise exception '하루 지나기는 관리자만 쓸 수 있어요' using errcode = '42501';
+  end if;
   select anchor, last_date into v_anchor, v_last from sim_state;
   if v_anchor is null then
     raise exception '먼저 select sim_seed(); 를 실행하세요';
   end if;
-  v_next := v_last + 1;                      -- 시나리오의 d 는 항상 기준일(anchor) 기준: 1일 뒤 = -1, 2일 뒤 = -2 ...
+  v_next := v_last + 1;
+  if v_next > v_anchor + 14 then             -- 무한히 누르면 DB 가 계속 커지므로 14일에서 멈춘다
+    raise exception '시드 후 14일까지만 진행할 수 있어요. select sim_seed(90, true); 로 초기화하세요';
+  end if;                      -- 시나리오의 d 는 항상 기준일(anchor) 기준: 1일 뒤 = -1, 2일 뒤 = -2 ...
 
   insert into price_history (product_id, collected_date, sale_price, list_price, is_soldout)
   select s.product_id, v_next, sim_sale_price(s.scn, s.seed, v_anchor - v_next, p.list_price, s.market),
@@ -292,7 +309,7 @@ begin
   return jsonb_build_object('date', v_next, 'products', v_rows, 'new_lows', v_lows, 'notifications', v_notis);
 end $$;
 
--- ---------- 6. 실행 권한: 웹의 비로그인 사용자는 모두 막고, 하루 지나기만 로그인 사용자에게 연다 ----------
+-- ---------- 6. 실행 권한: 웹의 비로그인 사용자는 모두 막고, 하루 지나기는 로그인 사용자에게만 연다 (함수 안에서 관리자인지 다시 확인) ----------
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then

@@ -27,7 +27,8 @@ export function Stickers({ p }: { p: ProductCard }) {
 }
 
 export function GradeDot({ p }: { p: ProductCard }) {
-  return <span className={`dot d-${p.trust_grade}`} dangerouslySetInnerHTML={{ __html: GRADE[p.trust_grade].dot }} />;
+  const [a, b] = (GRADE[p.trust_grade] ?? GRADE.normal).dot.split('<br>');
+  return <span className={`dot d-${p.trust_grade}`}>{a}<br />{b}</span>;
 }
 
 export function Pic({ p }: { p: ProductCard }) {

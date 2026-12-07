@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { serviceClient, supabase } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
+import { serviceClient } from '@/lib/supabase-server';
 import { callOpenAI, hasOpenAI } from '@/lib/openai';
 import { GRADE, pct, verdict, won } from '@/lib/format';
 import type { ProductCard } from '@/lib/types';
@@ -10,6 +11,7 @@ export const dynamic = 'force-dynamic';
  * GET /api/summary?id=상품번호
  * "지금 사도 될까?" 한 줄 요약. DB에 계산된 숫자만 OpenAI에 넘겨서 숫자를 지어내지 못하게 한다.
  * 통계가 바뀌지 않았으면 저장된 요약을 다시 쓴다. OpenAI 키가 없으면 규칙 기반 문장을 돌려준다.
+ * 로그인 없이 부를 수 있는 주소라서, 결과를 저장할 수 없을 때(service_role 키 없음)는 OpenAI 를 부르지 않는다 (비용 보호).
  */
 export async function GET(req: Request) {
   const id = Number(new URL(req.url).searchParams.get('id'));
@@ -30,7 +32,7 @@ export async function GET(req: Request) {
     }
   }
 
-  if (!hasOpenAI()) return NextResponse.json({ summary: verdict(card), source: 'rule' });
+  if (!hasOpenAI() || !admin) return NextResponse.json({ summary: verdict(card), source: 'rule' });
 
   const lpDays = Math.round(card.list_price_day_ratio * card.days_collected);
   const facts = [
@@ -51,7 +53,7 @@ export async function GET(req: Request) {
       user: facts,
       maxTokens: 600,
     });
-    if (admin) await admin.from('product_stats').update({ ai_summary: summary, ai_summary_at: new Date().toISOString() }).eq('product_id', id);
+    await admin.from('product_stats').update({ ai_summary: summary, ai_summary_at: new Date().toISOString() }).eq('product_id', id);
     return NextResponse.json({ summary, source: 'openai' });
   } catch (e) {
     return NextResponse.json({ summary: verdict(card), source: 'rule', error: (e as Error).message });

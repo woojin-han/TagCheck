@@ -267,7 +267,7 @@ create policy "public read" on public.product_stats for select using (true);
 
 -- 내 데이터만
 create policy "own profile"  on public.profiles for select using (id = auth.uid());
-create policy "own profile u" on public.profiles for update using (id = auth.uid());
+create policy "own profile u" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
 
 create policy "own wish"   on public.wishlists  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "own watch"  on public.watchlists for all using (user_id = auth.uid()) with check (user_id = auth.uid());

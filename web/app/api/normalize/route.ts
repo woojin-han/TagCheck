@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { serviceClient } from '@/lib/supabase';
+import { isAdminRequest, serviceClient } from '@/lib/supabase-server';
 import { callOpenAI, hasOpenAI } from '@/lib/openai';
 
 export const dynamic = 'force-dynamic';
@@ -23,18 +23,15 @@ const SCHEMA = {
 };
 
 /**
- * POST /api/normalize  (로그인 사용자만: Authorization: Bearer <access_token>)
+ * POST /api/normalize  (관리자만: Authorization: Bearer <access_token>, app_admins 에 등록된 사용자)
  * 품번이 없는 상품(데모몰C)의 상품명을 보고, OpenAI가 모델 목록에서 같은 상품의 품번을 고른다.
  * 결과를 products.model_id 에 저장하고, 시뮬레이터가 아는 정답(sim_products.true_model_id)과 비교해 정확도를 돌려준다.
  */
 export async function POST(req: Request) {
   const admin = serviceClient();
   if (!admin) return NextResponse.json({ error: '서버에 SUPABASE_SERVICE_ROLE_KEY가 없어요' }, { status: 500 });
+  if (!(await isAdminRequest(admin, req))) return NextResponse.json({ error: '관리자만 실행할 수 있어요' }, { status: 403 });
   if (!hasOpenAI()) return NextResponse.json({ error: '서버에 OPENAI_API_KEY가 없어요' }, { status: 400 });
-
-  const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  const { data: who } = token ? await admin.auth.getUser(token) : { data: { user: null } };
-  if (!who.user) return NextResponse.json({ error: '로그인이 필요해요' }, { status: 401 });
 
   const { data: targets } = await admin.from('products').select('id, name').eq('is_demo', true).is('model_id', null).order('id');
   const { data: models } = await admin.from('models').select('id, brand, model_name, style_code, category').eq('is_demo', true);

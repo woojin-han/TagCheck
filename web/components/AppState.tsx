@@ -9,6 +9,7 @@ interface AppState {
   ready: boolean;
   session: Session | null;
   nickname: string;
+  isAdmin: boolean; // app_admins 에 등록된 사용자 (하루 지나기, AI 정규화 버튼이 보인다)
   wishes: Map<number, number>; // product_id → 찜할 때 가격
   notis: Notification[];
   unread: number;
@@ -30,6 +31,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [nickname, setNickname] = useState('');
+  const [isAdmin, setIsAdmin] = useState(false);
   const [wishes, setWishes] = useState<Map<number, number>>(new Map());
   const [notis, setNotis] = useState<Notification[]>([]);
   const uid = session?.user.id;
@@ -50,10 +52,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   // 로그인하면 닉네임, 찜, 알림을 불러오고 새 알림을 실시간으로 받는다
   useEffect(() => {
-    if (!supabase || !uid) { setNickname(''); setWishes(new Map()); setNotis([]); return; }
+    if (!supabase || !uid) { setNickname(''); setIsAdmin(false); setWishes(new Map()); setNotis([]); return; }
     const sb = supabase;
     sb.from('profiles').select('nickname').eq('id', uid).maybeSingle()
       .then(({ data }) => setNickname(data?.nickname ?? session?.user.email?.split('@')[0] ?? ''));
+    sb.from('app_admins').select('user_id').eq('user_id', uid).maybeSingle().then(({ data }) => setIsAdmin(!!data));
     sb.from('wishlists').select('product_id, price_at_wish')
       .then(({ data }) => setWishes(new Map((data ?? []).map((w) => [w.product_id as number, w.price_at_wish as number]))));
     reloadNotis();
@@ -91,7 +94,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={{
-      ready, session, nickname, wishes, notis, unread: notis.filter((n) => !n.is_read).length,
+      ready, session, nickname, isAdmin, wishes, notis, unread: notis.filter((n) => !n.is_read).length,
       toggleWish, reloadNotis, markRead, signOut,
     }}>
       {children}
