@@ -21,9 +21,9 @@ cd web && npm install && npm run build
 - 사용자가 실행해야 하는 SQL이나 설정은 정확한 값과 확인 방법까지 함께 안내한다.
 - 실행하거나 확인하지 않은 결과를 확인한 것처럼 말하지 않는다.
 
-## 스킬 (`.agents/skills/`)
+## 스킬 (`.claude/skills/`)
 | 스킬 | 언제 |
 |---|---|
-| `$tagcheck-demo-reset` | 시연 전 데이터 초기화와 시연 흐름 점검 |
-| `$tagcheck-supabase-change` | 테이블, 함수, 권한 변경 |
-| `$tagcheck-ui-component` | 웹 화면, 컴포넌트 추가·수정 |
+| `/tagcheck-demo-reset` | 시연 전 데이터 초기화와 시연 흐름 점검 |
+| `/tagcheck-supabase-change` | 테이블, 함수, 권한 변경 |
+| `/tagcheck-ui-component` | 웹 화면, 컴포넌트 추가·수정 |
