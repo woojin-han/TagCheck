@@ -6,7 +6,7 @@
 | 폴더 | 내용 |
 |---|---|
 | `web/` | Next.js 15 웹 (Vercel 배포, Root Directory `web`) |
-| `supabase/` | DB SQL. `schema.sql` → `002` → `003` → `004` → `005` 순서로 SQL Editor에서 실행 |
+| `supabase/` | DB SQL. `schema.sql` → `002` → `003` → `004` → `005` → `006` 순서로 SQL Editor에서 실행 |
 | `docs/` | 기획·설계 문서 (01~09) |
 | `mockups/` | 디자인 목업. 확정안은 `d-mix.html` |
 

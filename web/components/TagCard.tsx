@@ -54,7 +54,7 @@ export default function TagCard({ p, i, extra }: { p: ProductCard; i: number; ex
           <Pic p={p} />
           <div className="brand">{p.brand} <span className="plat">{p.platform}</span></div>
           <div className="nm">{p.name}</div>
-          <div className="printed">택 가격 <s>{num(p.list_price)}원</s></div>
+          <div className="printed">택 가격 <s>{num(p.list_price)}원</s>{p.coupon_price ? <b className="cpn"> · 쿠폰가 {num(p.coupon_price)}원</b> : null}</div>
           <Stickers p={p} />
           {extra}
           <div className="facts"><span>스티커 {p.sticker_count}장, {p.days_collected}일 기록</span><span>최저 {num(p.all_time_low)}원</span></div>

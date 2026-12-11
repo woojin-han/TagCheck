@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { PricePoint, ProductCard, Watch } from '@/lib/types';
-import { md, num, pct, verdict, won } from '@/lib/format';
+import { md, num, pct, REF_SOURCE, verdict, won } from '@/lib/format';
 import { useApp } from '@/components/AppState';
 import { DATA_EVENT } from '@/components/Header';
 import { GradeDot, Pic, Stickers } from '@/components/TagCard';
@@ -69,7 +69,8 @@ export default function Detail() {
   if (p === null) return <div className="notice">상품을 찾을 수 없어요. <Link href="/">목록으로</Link></div>;
 
   const lpDays = Math.round(p.list_price_day_ratio * p.days_collected);
-  const real = Math.max(0, p.real_discount);
+  const real = p.real_discount;
+  const realMed = p.real_discount_median ?? 0;
   const shown = range ? hist.slice(-range) : hist;
   const wished = wishes.has(p.id);
 
@@ -84,7 +85,7 @@ export default function Detail() {
       .select().single();
     if (error) { setMsg({ ok: false, text: `저장하지 못했어요: ${error.message}` }); return; }
     setWatch(data as Watch);
-    setMsg({ ok: true, text: `${won(t)} 이하가 되면 알려드릴게요. 메뉴의 "하루 지나기"로 확인해 보세요.` });
+    setMsg({ ok: true, text: `${won(t)} 이하가 되면 알려드릴게요. 가격은 매일 00:05에 갱신돼요.` });
   }
 
   async function removeWatch() {
@@ -103,7 +104,7 @@ export default function Detail() {
             <div className="sub">{p.platform}에서 판매 중 · {md(p.first_collected_date)}부터 {p.days_collected}일 기록 (가상 데이터)</div>
             <h1>{p.name}</h1>
             <div className="three">
-              <div><small>현재 할인가</small><b>{num(p.current_price)}원</b></div>
+              <div><small>현재 할인가</small><b>{num(p.current_price)}원</b>{p.coupon_price ? <small className="cpn">쿠폰 적용 시 {num(p.coupon_price)}원</small> : null}</div>
               <div><small>정가</small><b style={{ color: '#8b929c', textDecoration: 'line-through' }}>{num(p.list_price)}원</b></div>
               <div><small>역대 최저가 ({md(p.all_time_low_date)})</small><b style={{ color: 'var(--low)' }}>{num(p.all_time_low)}원</b></div>
             </div>
@@ -122,9 +123,17 @@ export default function Detail() {
       <section className="card bigtape">
         <h2>이 상품을 줄자로 재면</h2>
         <Tape p={p} />
+        {p.raised_before_sale && p.raised_peak && (
+          <div className="warnbox">할인 직전 35일 안에 최고 {num(p.raised_peak)}원까지 가격을 올렸다가 내렸어요. 그래서 기준가를 올리기 전 가격으로 다시 잡았어요.</div>
+        )}
         <div className="explain">
           <div>쇼핑몰이 말하는 할인<b style={{ color: 'var(--inflated)' }}>{pct(p.display_discount)}</b>정가 {num(p.list_price)}원 기준</div>
-          <div>실제로 내려간 만큼<b style={{ color: real >= 0.1 ? 'var(--real)' : 'var(--ink)' }}>{pct(real)}</b>평소 가격(최근 30일 중앙값) {num(p.base_price)}원 기준</div>
+          <div>할인 직전 기준가 대비
+            <b style={{ color: real >= 0.1 ? 'var(--real)' : real <= -0.05 ? 'var(--inflated)' : 'var(--ink)' }}>{real < 0 ? `${pct(-real)} 비쌈` : pct(real)}</b>
+            기준가 {num(p.base_price)}원 · {REF_SOURCE[p.ref_source ?? 'effective']}{p.coupon_price ? ' · 쿠폰 적용가로 비교' : ''}</div>
+          <div>최근 90일 중앙값 대비
+            <b style={{ color: realMed >= 0.1 ? 'var(--real)' : 'var(--ink)' }}>{realMed < 0 ? `${pct(-realMed)} 비쌈` : pct(realMed)}</b>
+            중앙값 {num(p.median_90 ?? p.base_price)}원 · 90일 중 지금보다 싼 날 {pct(p.pct_rank_90 ?? 0)}</div>
           <div>정가로 팔린 날<b>{lpDays}일 / {p.days_collected}일</b>{verdict(p)}</div>
         </div>
       </section>

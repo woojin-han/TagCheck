@@ -7,7 +7,9 @@
 --   cur_since     : 지금 가격이 시작된 날
 --   prev_price    : 바로 전 가격, prev_since : 그 가격이 시작된 날
 --   last_date     : 마지막 기록일
-create or replace view public.product_cards
+-- product_list 에 열이 늘면 이 뷰의 열 순서가 바뀌므로 지웠다가 다시 만든다
+drop view if exists public.product_cards;
+create view public.product_cards
 with (security_invoker = true) as
 with h as (
   select product_id, collected_date, sale_price,
@@ -35,3 +37,6 @@ select l.*, st.sticker_count, st.cur_since, st.prev_price, st.prev_since, ld.las
 from public.product_list l
 join st on st.product_id = l.id
 join ld on ld.product_id = l.id;
+
+-- 다시 만들면 권한이 사라지므로 다시 준다
+grant select on public.product_cards to anon, authenticated;

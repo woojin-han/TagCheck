@@ -9,7 +9,7 @@ interface AppState {
   ready: boolean;
   session: Session | null;
   nickname: string;
-  isAdmin: boolean; // app_admins 에 등록된 사용자 (하루 지나기, AI 정규화 버튼이 보인다)
+  isAdmin: boolean; // app_admins 에 등록된 사용자 (AI 품번 정규화 버튼이 보인다)
   wishes: Map<number, number>; // product_id → 찜할 때 가격
   notis: Notification[];
   unread: number;
