@@ -33,7 +33,7 @@ def load(arg: str):
         return json.loads(path.read_text(encoding="utf-8")), "파일"
     import requests  # 주소일 때만 필요
 
-    headers = {"User-Agent": "Mozilla/5.0 (TagCheck student project)", "Accept": "application/json"}
+    headers = {"User-Agent": "TagCheck/1.0", "Accept": "application/json"}
     res = requests.get(arg, headers=headers, timeout=15)
     print(f"상태 코드: {res.status_code}")
     if res.status_code != 200:
