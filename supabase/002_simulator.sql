@@ -1,113 +1,45 @@
 -- =====================================================================
--- 002_simulator.sql : 데모용 가격 시뮬레이터
--- schema.sql 을 먼저 실행한 DB 에서, Supabase SQL Editor 에 통째로 붙여넣고 Run.
--- 여러 번 실행해도 안전하다. (이미 schema.sql 을 실행했다면 그대로 덧붙이면 된다)
+-- 002_simulator.sql : 가격 시뮬레이터 (schema.sql 다음에 실행, 여러 번 실행해도 안전)
 --
---   select sim_seed();        -- 가상 상품과 90일치 가격 기록을 만든다 (처음 한 번)
---   select sim_next_day();    -- 하루 지나기: 새 가격 → 통계 → 관심 상품 알림 (시연용)
---   select sim_seed(90,true); -- 데모 데이터를 지우고 처음부터 다시 만든다
+--   select sim_seed(90, true);  -- 데모 데이터를 지우고 과거 90일치 기록과 함께 새로 만든다
+--   select sim_seed(1, true);   -- 과거 기록 없이 오늘 하루치만 만들고 시작한다
+--   select sim_tick();          -- 마지막 기록일 다음 날부터 오늘(한국 날짜)까지 가격을 채운다
+--                                  매일 자동 실행은 006_cron.sql 이 등록한다
+--
+-- 판매자 유형(시나리오) 6가지. 가격은 실제 날짜로 정해지므로 언제 실행해도 같은 날은 같은 값이 나온다.
+--   real      정직형      : 평소엔 정가. 40~69일마다 8~17일 세일(정가의 72~85%), 시즌오프(1·2·7·8월)와
+--                           블랙프라이데이·연말(11/20~11/30, 12/20~12/31)엔 더 깊게
+--   inflated  뻥튀기형    : 정가를 시장가의 2~3배로 적고, 실제로는 늘 시장가 ±3%에 판다 (2주마다 조금 바뀜)
+--   sawtooth  톱니형      : 80~109일 주기. 21~30일 동안 가격을 30~50% 올렸다가(미리 올려두기)
+--                           원래 가격으로 되돌리며 "할인"이라고 표시한다 (10~15일)
+--   coupon    쿠폰 중첩형 : 표시 할인은 3~8%뿐이지만, 주기의 35% 동안 쿠폰으로 15~20% 더 싸진다
+--   steady    보통        : 정가의 96.5~98.5%에서 1주마다 조금씩 흔들린다
+--   flash     타임세일    : 평소엔 정가. 25일마다 이틀 동안만 35~45% 특가 (유효 최저가에서는 빠진다)
 --
 -- 모든 상품, 브랜드, 쇼핑몰 이름은 가상이다. 실제 쇼핑몰의 가격이 아니다.
 -- =====================================================================
 
--- ---------- 0. schema.sql 최신 변경 반영 (이미 반영돼 있으면 아무 일도 안 한다) ----------
-alter table public.models   add column if not exists is_demo boolean not null default false;
-alter table public.products add column if not exists is_demo boolean not null default false;
-
-create or replace view public.product_list
-with (security_invoker = true) as
-select p.id, p.platform, p.name, p.brand, p.category, p.list_price, p.current_price,
-       p.image_url, p.product_url, p.is_soldout, p.model_id,
-       s.all_time_low, s.all_time_low_date, s.base_price,
-       s.display_discount, s.real_discount, s.list_price_day_ratio,
-       s.days_collected, s.first_collected_date, s.trust_grade, s.ai_summary,
-       (p.current_price <= s.all_time_low) as is_all_time_low,
-       p.is_demo
-from public.products p
-join public.product_stats s on s.product_id = p.id;
-
--- 통계 함수: schema.sql 의 최신 버전과 같다 (기준가 30일 창을 상품의 마지막 기록일 기준으로 계산,
--- 평소보다 3% 이상 싸야 '진짜 할인')
-create or replace function public.refresh_product_stats()
-returns void language sql security definer set search_path = public as $$
-  with last_d as (
-    select product_id, max(collected_date) as ld from price_history group by product_id
-  ),
-  agg as (
-    select h.product_id,
-           min(h.sale_price)                                             as atl,
-           count(*)                                                      as days,
-           min(h.collected_date)                                         as first_date,
-           (count(*) filter (where h.sale_price >= h.list_price * 0.98))::numeric
-             / count(*)                                                  as lp_ratio,
-           percentile_cont(0.5) within group (order by h.sale_price)
-             filter (where h.collected_date > l.ld - 30)                 as base
-    from price_history h
-    join last_d l on l.product_id = h.product_id
-    group by h.product_id, l.ld
-  ),
-  atl_date as (
-    select distinct on (h.product_id) h.product_id, h.collected_date
-    from price_history h join agg a on a.product_id = h.product_id and h.sale_price = a.atl
-    order by h.product_id, h.collected_date desc
-  ),
-  calc as (
-    select p.id as product_id, a.atl, d.collected_date as atl_date, a.days, a.first_date,
-           a.lp_ratio,
-           coalesce(a.base, p.current_price)::int                                as base,
-           greatest(0, (p.list_price - p.current_price)::numeric / p.list_price)   as disp,
-           greatest(-1, least(1, (coalesce(a.base, p.current_price) - p.current_price)::numeric
-                                 / coalesce(a.base, p.current_price)))            as real,
-           p.current_price
-    from products p
-    join agg a      on a.product_id = p.id
-    join atl_date d on d.product_id = p.id
-  )
-  insert into product_stats as ps (product_id, all_time_low, all_time_low_date, is_new_low, base_price,
-         display_discount, real_discount, list_price_day_ratio, days_collected,
-         first_collected_date, trust_grade, updated_at)
-  select c.product_id, c.atl, c.atl_date, false, c.base, c.disp, c.real, c.lp_ratio, c.days,
-         c.first_date,
-         case
-           when c.days < 7 then 'insufficient'
-           when c.disp >= 0.30 and c.lp_ratio < 0.10 and c.real < 0.05 then 'inflated'
-           when c.real >= 0.10 or (c.current_price <= c.atl * 1.02 and c.real >= 0.03) then 'real'
-           else 'normal'
-         end,
-         now()
-  from calc c
-  on conflict (product_id) do update set
-    is_new_low           = excluded.all_time_low < ps.all_time_low,
-    all_time_low         = excluded.all_time_low,
-    all_time_low_date    = excluded.all_time_low_date,
-    base_price           = excluded.base_price,
-    display_discount     = excluded.display_discount,
-    real_discount        = excluded.real_discount,
-    list_price_day_ratio = excluded.list_price_day_ratio,
-    days_collected       = excluded.days_collected,
-    first_collected_date = excluded.first_collected_date,
-    trust_grade          = excluded.trust_grade,
-    updated_at           = now();
-$$;
-
--- ---------- 1. 시뮬레이터 상태 테이블 (웹에서는 접근 불가: RLS 켜고 정책 없음) ----------
+-- ---------- 1. 시뮬레이터 상태와 상품별 설정 (웹에서는 접근 불가: RLS 켜고 정책 없음) ----------
 create table if not exists public.sim_state (
   id        int primary key default 1 check (id = 1),
-  anchor    date not null,                 -- sim_seed 를 실행한 날 (시나리오의 기준일, 바뀌지 않는다)
-  last_date date not null,                 -- 가격을 마지막으로 만든 날 (하루 지나기를 누를 때마다 +1)
+  anchor    date not null,                 -- sim_seed 를 실행한 날
+  last_date date not null,                 -- 가격을 마지막으로 만든 날
   seeded_at timestamptz not null default now()
 );
 create table if not exists public.sim_products (
   product_id bigint primary key references public.products(id) on delete cascade,
-  scn        text not null check (scn in ('real','inflated','steady','flash')),
+  scn        text not null,
   seed       int  not null,
   market     int  not null,                -- 이 모델이 실제로 팔리는 가격
-  true_model_id bigint references public.models(id) on delete cascade  -- 정답 모델 (AI 정규화 정확도를 채점할 때 쓴다)
+  true_model_id bigint references public.models(id) on delete cascade  -- 정답 모델 (AI 정규화 정확도 채점용)
 );
+alter table public.sim_products drop constraint if exists sim_products_scn_check;
+alter table public.sim_products add constraint sim_products_scn_check
+  check (scn in ('real','inflated','sawtooth','coupon','steady','flash'));
 alter table public.sim_state    enable row level security;
 alter table public.sim_products enable row level security;
 
--- 관리자 목록: 웹에서 "하루 지나기", "AI 품번 정규화"를 쓸 수 있는 사용자.
+-- 관리자 목록: 웹에서 "AI 품번 정규화"를 쓸 수 있는 사용자.
 -- 추가는 SQL Editor 에서만 한다:  insert into app_admins (user_id) select id from auth.users where email = '내 이메일';
 create table if not exists public.app_admins (
   user_id    uuid primary key references auth.users(id) on delete cascade,
@@ -115,7 +47,11 @@ create table if not exists public.app_admins (
 );
 alter table public.app_admins enable row level security;
 drop policy if exists "own admin row" on public.app_admins;
-create policy "own admin row" on public.app_admins for select using (user_id = auth.uid());   -- 내가 관리자인지만 볼 수 있다
+create policy "own admin row" on public.app_admins for select using (user_id = auth.uid());
+
+-- 예전 버전 함수 정리 (하루 지나기는 매일 자동 갱신으로 바뀌었다)
+drop function if exists public.sim_next_day();
+drop function if exists public.sim_sale_price(text, int, int, int, int);
 
 -- ---------- 2. 같은 입력이면 같은 값이 나오는 난수 (0 이상 1 미만) ----------
 create or replace function public.sim_noise(a bigint, b bigint)
@@ -123,46 +59,75 @@ returns numeric language sql immutable as $$
   select (abs(hashtext(a::text || ':' || b::text)::bigint) % 10000) / 10000.0
 $$;
 
--- ---------- 3. 가격 시나리오 ----------
--- p_d = 시뮬레이션 '오늘'(0)로부터 며칠 전인가. 음수는 앞으로 올 날짜(하루 지나기).
---   real      진짜 할인 : 한동안 정가 → 1차 할인(88%) → 본 할인(60~75%). 앞으로 최저가를 한 번 더 갱신
---   inflated  부풀림    : 정가를 1.8~2.4배로 부풀리고, 실제로는 늘 시장가 근처(±3%)에 팔린다 (2주마다 조금 바뀜)
---   steady    보통      : 정가의 96.5~98.5% 사이에서 1주마다 조금씩 흔들린다
---   flash     반짝 특가 : 평소엔 정가, 시뮬레이션 1~2일 뒤에 38% 특가
-create or replace function public.sim_sale_price(p_scn text, p_seed int, p_d int, p_list int, p_market int)
-returns int language plpgsql immutable as $$
+-- 음수에도 0..m-1 을 돌려주는 나머지
+create or replace function public.sim_mod(a int, m int)
+returns int language sql immutable as $$ select ((a % m) + m) % m $$;
+
+-- ---------- 3. 그날의 가격: 판매가, 정가, 쿠폰가 ----------
+create or replace function public.sim_price(p_scn text, p_seed int, p_date date, p_market int,
+                                            out sale int, out list int, out coupon int)
+language plpgsql immutable as $$
 declare
-  n     numeric := sim_noise(p_seed, p_d);
-  depth numeric := 0.60 + (p_seed % 16) / 100.0;   -- 본 할인 깊이: 정가의 60~75%
-  p1    int     := 28 + (p_seed % 20);             -- 1차 할인 시작: 28~47일 전
-  p2    int     := 5 + (p_seed % 10);              -- 본 할인 시작: 5~14일 전
-  r     numeric;
+  t   int := p_date - date '2026-01-01';
+  m   int := extract(month from p_date)::int;
+  dom int := extract(day from p_date)::int;
+  c int; ph int; pos int; r numeric; up int;
 begin
-  if p_scn = 'inflated' then
-    r := p_market * (0.97 + sim_noise(p_seed, floor(p_d / 14.0)::int) * 0.06);   -- 2주마다 바뀐다
+  coupon := null;
+  if p_scn = 'real' then
+    list := p_market;
+    c := 40 + p_seed % 30;  ph := floor(sim_noise(p_seed, 11) * c)::int;  pos := sim_mod(t + ph, c);
+    r := 1.0;
+    if pos < 8 + p_seed % 10 then r := 0.72 + 0.13 * sim_noise(p_seed, 12); end if;                -- 정기 세일
+    if m in (1, 2, 7, 8) and dom >= 10 then r := least(r, 0.60 + 0.10 * sim_noise(p_seed, 13)); end if; -- 시즌오프
+    if m in (11, 12) and dom >= 20 then r := least(r, 0.75 + 0.05 * sim_noise(p_seed, 14)); end if;     -- 블프·연말
+    sale := round(list * r / 100) * 100;
+
+  elsif p_scn = 'inflated' then
+    list := round(p_market * (2.0 + sim_noise(p_seed, 5)) / 1000) * 1000;
+    sale := round(p_market * (0.97 + 0.06 * sim_noise(p_seed, floor(t / 14.0)::int)) / 100) * 100;
+
+  elsif p_scn = 'sawtooth' then
+    c := 80 + p_seed % 30;  ph := floor(sim_noise(p_seed, 11) * c)::int;  pos := sim_mod(t + ph, c);
+    up := round(p_market * (1.30 + 0.20 * sim_noise(p_seed, 16)) / 1000) * 1000;
+    if pos < 21 + p_seed % 10 then                       -- 미리 올려두기
+      sale := up;  list := up;
+    elsif pos < 21 + p_seed % 10 + 10 + p_seed % 6 then  -- 원래 가격으로 되돌리며 "할인" 표시
+      sale := p_market;  list := up;
+    else
+      sale := p_market;  list := p_market;
+    end if;
+
+  elsif p_scn = 'coupon' then
+    list := round(p_market * (1.05 + 0.10 * sim_noise(p_seed, 5)) / 1000) * 1000;
+    sale := round(list * (0.92 + 0.05 * sim_noise(p_seed, 17)) / 100) * 100;
+    c := 30 + p_seed % 15;  ph := floor(sim_noise(p_seed, 11) * c)::int;  pos := sim_mod(t + ph, c);
+    if pos < floor(c * 0.35) then coupon := round(sale * (0.80 + 0.05 * sim_noise(p_seed, 18)) / 100) * 100; end if;
+
   elsif p_scn = 'steady' then
-    r := p_list * (0.965 + sim_noise(p_seed, floor(p_d / 7.0)::int) * 0.02);     -- 1주마다 바뀐다
-  elsif p_scn = 'real' then
-    r := p_list * case
-           when p_d > p1  then 1.0
-           when p_d > p2  then 0.88
-           when p_d >= 0  then depth
-           when p_d <= -(1 + p_seed % 4) then depth - 0.05
-           else depth
-         end;
-  else
-    r := p_list * case when p_d in (-1, -2) then 0.62 else 1.0 end;
+    list := round(p_market * (1.0 + 0.1 * sim_noise(p_seed, 5)) / 1000) * 1000;
+    sale := round(list * (0.965 + 0.02 * sim_noise(p_seed, floor(t / 7.0)::int)) / 100) * 100;
+
+  else -- flash
+    list := p_market;
+    ph := floor(sim_noise(p_seed, 11) * 25)::int;
+    pos := sim_mod(t + ph, 25);
+    c := floor(sim_noise(p_seed, 1000 + floor((t + ph) / 25.0)::int) * 23)::int;   -- 이번 25일 안의 특가 시작일
+    if pos in (c, c + 1) then sale := round(list * (0.55 + 0.10 * sim_noise(p_seed, 15)) / 100) * 100;
+    else sale := list; end if;
   end if;
-  return (round(r / 100) * 100)::int;
 end $$;
 
 -- ---------- 4. 데모 데이터 만들기 ----------
 create or replace function public.sim_seed(p_days int default 90, p_reset boolean default false)
 returns text language plpgsql security definer set search_path = public as $$
 declare
-  v_anchor date := current_date;
+  v_today date := (now() at time zone 'Asia/Seoul')::date;
   v_models int; v_products int; v_rows int;
 begin
+  if p_days < 1 or p_days > 365 then
+    raise exception 'p_days 는 1~365 사이로 넣어 주세요';
+  end if;
   if exists (select 1 from products where is_demo) then
     if not p_reset then
       return '이미 데모 데이터가 있습니다. 처음부터 다시 만들려면: select sim_seed(90, true);';
@@ -172,7 +137,7 @@ begin
     delete from sim_state where id = 1;
   end if;
 
-  -- (1) 모델 목록: 품목 23종 x 색 3가지 = 69개 모델
+  -- (1) 모델: 품목 23종 x 색 3가지 = 69개
   create temp table _sim_models on commit drop as
   with stems(idx, cat, ko, en, code, lo, hi, brands) as (values
     ( 1,'shoes','에어 러너','Air Runner','SH01', 89000,159000, array['STRIDEON','KICKLAB','TRAILHAUS']),
@@ -203,10 +168,10 @@ begin
     (1,'블랙','Black','BLK'),(2,'화이트','White','WHT'),(3,'네이비','Navy','NVY'),
     (4,'그레이','Grey','GRY'),(5,'베이지','Beige','BGE'),(6,'카키','Khaki','KHK')
   )
-  select row_number() over (order by s.idx, c.cidx)::int                   as mid,
+  select row_number() over (order by s.idx, c.cidx)::int as mid,
          s.cat, s.ko as stem_ko, s.en as stem_en, c.ko as col_ko, c.en as col_en,
-         s.brands[1 + (s.idx + c.cidx) % 3]                                as brand,
-         'DM-' || s.code || '-' || c.code                                  as style_code,
+         s.brands[1 + (s.idx + c.cidx) % 3] as brand,
+         'DM-' || s.code || '-' || c.code    as style_code,
          (round((s.lo + sim_noise(s.idx * 10 + c.cidx, 7) * (s.hi - s.lo)) / 1000) * 1000)::int as market
   from stems s join colors c on (s.idx + c.cidx) % 2 = 0;
 
@@ -214,24 +179,18 @@ begin
   select brand, stem_ko || ' ' || col_ko, style_code, cat, true from _sim_models;
   get diagnostics v_models = row_count;
 
-  -- (2) 상품 목록: 모델마다 가상 쇼핑몰 2~3곳(데모몰A/B/C)에 올린다
+  -- (2) 상품: 모델마다 가상 쇼핑몰 2~3곳, 상품마다 판매자 유형 하나
   create temp table _sim_products on commit drop as
   select x.*,
-         case when x.r < 0.35 then 'real' when x.r < 0.60 then 'inflated'
-              when x.r < 0.85 then 'steady' else 'flash' end as scn,
-         0 as list
+         case when x.r < 0.30 then 'real'   when x.r < 0.50 then 'inflated'
+              when x.r < 0.62 then 'sawtooth' when x.r < 0.72 then 'coupon'
+              when x.r < 0.90 then 'steady' else 'flash' end as scn
   from (
     select m.mid, k.k as pk, m.mid * 10 + k.k as seed, m.brand, m.cat, m.stem_ko, m.stem_en,
            m.col_ko, m.col_en, m.style_code, m.market, sim_noise(m.mid * 10 + k.k, 99) as r
     from _sim_models m cross join (values (1),(2),(3)) as k(k)
     where k.k = (m.mid % 3) + 1 or k.k = ((m.mid + 1) % 3) + 1 or sim_noise(m.mid, k.k) < 0.4
   ) x;
-
-  update _sim_products set list = case scn
-      when 'inflated' then round(market * (1.8 + sim_noise(seed, 5) * 0.6) / 1000) * 1000
-      when 'steady'   then round(market * (1.0 + sim_noise(seed, 5) * 0.1) / 1000) * 1000
-      else market end
-  where true;
 
   -- 쇼핑몰마다 상품명 표기가 다르다. 데모몰C는 품번이 없어서 model_id 를 비워 둔다 (AI 정규화 대상)
   insert into products (platform, external_id, model_id, name, brand, category, list_price, current_price,
@@ -244,11 +203,12 @@ begin
            when 2 then format('%s %s %s (%s)', p.brand, p.stem_en, p.col_en, p.style_code)
            else        format('%s %s %s', p.brand, p.stem_ko, upper(p.col_en))
          end,
-         p.brand, p.cat, p.list, sim_sale_price(p.scn, p.seed, 0, p.list, p.market),
+         p.brand, p.cat, x.list, x.sale,
          null, format('https://example.com/demo/%s/%s', p.pk, p.mid),
          (p.seed % 23 = 0),
-         now() - make_interval(days => p_days), now(), true
-  from _sim_products p;
+         now() - make_interval(days => p_days - 1), now(), true
+  from _sim_products p
+  cross join lateral sim_price(p.scn, p.seed, v_today, p.market) x;
   get diagnostics v_products = row_count;
 
   insert into sim_products (product_id, scn, seed, market, true_model_id)
@@ -256,68 +216,72 @@ begin
   from _sim_products p
   join products pr on pr.platform = '데모몰' || chr(64 + p.pk) and pr.external_id = format('demo-%s-%s', p.pk, p.mid);
 
-  -- (3) 일별 가격 기록 (p_days 일, 오늘 포함)
-  insert into price_history (product_id, collected_date, sale_price, list_price, is_soldout)
-  select s.product_id, v_anchor - d, sim_sale_price(s.scn, s.seed, d, pr.list_price, s.market), pr.list_price, false
+  -- (3) 과거 기록: 오늘 포함 p_days 일
+  insert into price_history (product_id, collected_date, sale_price, list_price, coupon_price, is_soldout)
+  select s.product_id, v_today - g, x.sale, x.list, x.coupon, false
   from sim_products s
   join products pr on pr.id = s.product_id and pr.is_demo
-  cross join generate_series(0, p_days - 1) as d;
+  cross join generate_series(0, p_days - 1) as g
+  cross join lateral sim_price(s.scn, s.seed, v_today - g, s.market) x;
   get diagnostics v_rows = row_count;
 
-  insert into sim_state (id, anchor, last_date) values (1, v_anchor, v_anchor);
+  insert into sim_state (id, anchor, last_date) values (1, v_today, v_today);
   perform refresh_product_stats();
 
-  return format('데모 데이터 생성 완료: 모델 %s개, 상품 %s개, 가격 기록 %s건 (%s일)', v_models, v_products, v_rows, p_days);
+  return format('데모 데이터 생성 완료: 모델 %s개, 상품 %s개, 가격 기록 %s건 (%s일, %s까지)',
+                v_models, v_products, v_rows, p_days, v_today);
 end $$;
 
--- ---------- 5. 하루 지나기 (시연용) ----------
-create or replace function public.sim_next_day()
+-- ---------- 5. 매일 가격 채우기 ----------
+-- 마지막 기록일 다음 날부터 오늘(한국 날짜)까지 빠진 날을 모두 채운다. 이미 있는 날은 건너뛴다.
+-- p_until 은 테스트용(미래 날짜까지 미리 만들기). 운영에서는 비워 둔다.
+create or replace function public.sim_tick(p_until date default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
-  v_anchor date; v_last date; v_next date; v_rows int; v_lows int; v_notis int;
+  v_until date := coalesce(p_until, (now() at time zone 'Asia/Seoul')::date);
+  v_last  date;
+  v_rows  int := 0;
+  v_notis int;
 begin
-  -- 웹(로그인 사용자)에서 부를 때는 관리자만. SQL Editor 와 service_role 은 auth.uid() 가 비어 있어 통과한다
-  if auth.uid() is not null and not exists (select 1 from app_admins where user_id = auth.uid()) then
-    raise exception '하루 지나기는 관리자만 쓸 수 있어요' using errcode = '42501';
+  select max(h.collected_date) into v_last
+  from price_history h join products p on p.id = h.product_id where p.is_demo;
+  if v_last is null then
+    raise exception '먼저 select sim_seed(90, true); 를 실행하세요';
   end if;
-  select anchor, last_date into v_anchor, v_last from sim_state;
-  if v_anchor is null then
-    raise exception '먼저 select sim_seed(); 를 실행하세요';
+  if v_until - v_last > 120 then              -- 오래 멈춰 있었다면 최근 120일만 채운다
+    v_last := v_until - 120;
   end if;
-  v_next := v_last + 1;
-  if v_next > v_anchor + 14 then             -- 무한히 누르면 DB 가 계속 커지므로 14일에서 멈춘다
-    raise exception '시드 후 14일까지만 진행할 수 있어요. select sim_seed(90, true); 로 초기화하세요';
-  end if;                      -- 시나리오의 d 는 항상 기준일(anchor) 기준: 1일 뒤 = -1, 2일 뒤 = -2 ...
 
-  insert into price_history (product_id, collected_date, sale_price, list_price, is_soldout)
-  select s.product_id, v_next, sim_sale_price(s.scn, s.seed, v_anchor - v_next, p.list_price, s.market),
-         p.list_price, p.is_soldout
-  from sim_products s join products p on p.id = s.product_id;
-  get diagnostics v_rows = row_count;
+  if v_until > v_last then
+    insert into price_history (product_id, collected_date, sale_price, list_price, coupon_price, is_soldout)
+    select s.product_id, d::date, x.sale, x.list, x.coupon, p.is_soldout
+    from sim_products s
+    join products p on p.id = s.product_id
+    cross join generate_series(v_last + 1, v_until, interval '1 day') as d
+    cross join lateral sim_price(s.scn, s.seed, d::date, s.market) x
+    on conflict (product_id, collected_date) do nothing;
+    get diagnostics v_rows = row_count;
 
-  update products p set current_price = h.sale_price, last_seen_at = now()
-  from price_history h
-  where h.product_id = p.id and h.collected_date = v_next and p.is_demo;
+    update products p set current_price = h.sale_price, list_price = h.list_price, last_seen_at = now()
+    from price_history h
+    where h.product_id = p.id and p.is_demo
+      and h.collected_date = (select max(collected_date) from price_history where product_id = p.id);
 
-  update sim_state set last_date = v_next where id = 1;   -- Supabase 는 웹 요청에서 WHERE 없는 UPDATE 를 막는다
+    update sim_state set last_date = v_until where id = 1;
+  end if;
+
   perform refresh_product_stats();
-
-  select count(*) into v_lows
-  from product_stats s join products p on p.id = s.product_id
-  where p.is_demo and s.is_new_low;
   v_notis := generate_notifications();
-
-  return jsonb_build_object('date', v_next, 'products', v_rows, 'new_lows', v_lows, 'notifications', v_notis);
+  return jsonb_build_object('from', v_last + 1, 'to', v_until, 'rows', v_rows, 'notifications', v_notis);
 end $$;
 
--- ---------- 6. 실행 권한: 웹의 비로그인 사용자는 모두 막고, 하루 지나기는 로그인 사용자에게만 연다 (함수 안에서 관리자인지 다시 확인) ----------
+-- ---------- 6. 실행 권한: 시뮬레이터 함수는 웹에서 부를 수 없다 (SQL Editor 와 예약 작업만) ----------
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke all on function public.sim_seed(int, boolean)   from public, anon, authenticated;
-    revoke all on function public.sim_next_day()           from public, anon, authenticated;
+    revoke all on function public.sim_tick(date)           from public, anon, authenticated;
     revoke all on function public.refresh_product_stats()  from public, anon, authenticated;
     revoke all on function public.generate_notifications() from public, anon, authenticated;
-    grant execute on function public.sim_next_day() to authenticated;
   end if;
 end $$;

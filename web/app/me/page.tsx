@@ -16,7 +16,7 @@ type Tab = 'watch' | 'wish' | 'noti';
 function Me() {
   const router = useRouter();
   const params = useSearchParams();
-  const { ready, session, nickname, isAdmin, wishes, notis, unread, markRead, reloadNotis } = useApp();
+  const { ready, session, nickname, isAdmin, wishes, notis, unread, markRead } = useApp();
   const [tab, setTab] = useState<Tab>((params.get('tab') as Tab) || 'watch');
   const [cards, setCards] = useState<Map<number, ProductCard>>(new Map());
   const [watches, setWatches] = useState<Watch[]>([]);
@@ -43,18 +43,6 @@ function Me() {
   if (!supabase) return <Setup />;
   if (!session) return <p className="loading">로그인 화면으로 이동하는 중…</p>;
 
-  async function nextDay() {
-    if (!supabase) return;
-    setBusy('day'); setMsg(null);
-    const { data, error } = await supabase.rpc('sim_next_day');
-    setBusy('');
-    if (error) return setMsg({ ok: false, text: `하루 지나기 실패: ${error.message}` });
-    const r = data as { date: string; new_lows: number; notifications: number };
-    setMsg({ ok: true, text: `${r.date} 가격이 나왔어요. 새 최저가 ${r.new_lows}개, 새 알림 ${r.notifications}개` });
-    window.dispatchEvent(new Event(DATA_EVENT));
-    reloadNotis();
-  }
-
   async function normalize() {
     if (!session) return;
     setBusy('ai'); setMsg(null);
@@ -75,8 +63,7 @@ function Me() {
     <section className="me">
       <h1>{nickname || '내'} 행거</h1>
       {isAdmin && <div className="card tools-card" style={{ marginTop: 10 }}>
-        <p><b>시연 도구 (관리자만 보여요).</b> "하루 지나기"를 누르면 다음 날 가격이 생기고, 관심 상품 조건에 맞으면 알림이 옵니다. 새 최저가는 4번째까지 나와요.</p>
-        <button className="btn orange" type="button" onClick={nextDay} disabled={!!busy}>{busy === 'day' ? '계산 중…' : '하루 지나기'}</button>
+        <p><b>관리자 도구.</b> 가격은 매일 00:05에 자동으로 갱신돼요. AI 품번 정규화는 품번이 없는 상품(데모몰C)을 다른 쇼핑몰의 같은 상품과 연결해요.</p>
         <button className="btn line" type="button" onClick={normalize} disabled={!!busy}>{busy === 'ai' ? 'AI가 맞추는 중…' : 'AI 품번 정규화 실행'}</button>
         {msg && <div className={msg.ok ? 'okbox' : 'errbox'} style={{ flexBasis: '100%' }}>{msg.text}</div>}
       </div>}

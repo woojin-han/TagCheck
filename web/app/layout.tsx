@@ -24,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Header />
           <main className="wrap">{children}</main>
           <footer className="wrap">
-            택체크는 비상업 학습 프로젝트입니다. 이 화면의 상품, 브랜드, 쇼핑몰, 가격은 모두 시연용 가상 데이터입니다.
+            이 화면의 상품, 브랜드, 쇼핑몰, 가격은 모두 시연용 가상 데이터입니다.
           </footer>
         </AppStateProvider>
       </body>

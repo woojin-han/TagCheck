@@ -51,6 +51,7 @@ create table if not exists public.price_history (
   sale_price      integer not null,
   list_price      integer not null,
   is_soldout      boolean not null default false,
+  coupon_price    integer,                          -- 누구나 받을 수 있는 쿠폰 적용가 (없으면 null)
   collected_at    timestamptz not null default now(),
   primary key (product_id, collected_date)
 );
@@ -70,6 +71,14 @@ create table if not exists public.product_stats (
   trust_grade           text not null check (trust_grade in ('real','normal','inflated','insufficient')),
   ai_summary            text,
   ai_summary_at         timestamptz,
+  median_90             integer,                         -- 최근 90일 지불가 중앙값
+  real_discount_median  numeric(5,4),                    -- 90일 중앙값 대비 할인율
+  pct_rank_90           numeric(5,4),                    -- 90일 가격 중 지금 위치 (0 = 가장 쌈)
+  raised_before_sale    boolean not null default false,  -- 할인 직전 35일 안에 가격을 올렸다가 내림
+  raised_peak           integer,                         -- 할인 직전 35일의 최고 지불가
+  ref_source            text,                            -- 기준가 출처: effective(연속 3일 유효 최저가) | p5(폴백) | before_raise(올리기 전 가격)
+  pay_price             integer,                         -- 지금 실제로 내는 돈 (쿠폰가가 있으면 쿠폰가)
+  coupon_price          integer,                         -- 지금 쿠폰가
   updated_at            timestamptz not null default now()
 );
 create index if not exists stats_grade_idx on public.product_stats (trust_grade);
@@ -122,6 +131,15 @@ create table if not exists public.crawl_runs (
 -- 예전 버전의 schema.sql 로 이미 만든 테이블에도 새 열을 붙인다
 alter table public.models   add column if not exists is_demo boolean not null default false;
 alter table public.products add column if not exists is_demo boolean not null default false;
+alter table public.price_history add column if not exists coupon_price integer;
+alter table public.product_stats add column if not exists median_90 integer;
+alter table public.product_stats add column if not exists real_discount_median numeric(5,4);
+alter table public.product_stats add column if not exists pct_rank_90 numeric(5,4);
+alter table public.product_stats add column if not exists raised_before_sale boolean not null default false;
+alter table public.product_stats add column if not exists raised_peak integer;
+alter table public.product_stats add column if not exists ref_source text;
+alter table public.product_stats add column if not exists pay_price integer;
+alter table public.product_stats add column if not exists coupon_price integer;
 
 -- =====================================================================
 -- 목록 화면용 뷰 (상품 + 통계)
@@ -133,8 +151,10 @@ select p.id, p.platform, p.name, p.brand, p.category, p.list_price, p.current_pr
        s.all_time_low, s.all_time_low_date, s.base_price,
        s.display_discount, s.real_discount, s.list_price_day_ratio,
        s.days_collected, s.first_collected_date, s.trust_grade, s.ai_summary,
-       (p.current_price <= s.all_time_low) as is_all_time_low,
-       p.is_demo
+       (coalesce(s.pay_price, p.current_price) <= s.all_time_low) as is_all_time_low,
+       p.is_demo,
+       s.median_90, s.real_discount_median, s.pct_rank_90, s.raised_before_sale, s.raised_peak,
+       s.ref_source, s.pay_price, s.coupon_price
 from public.products p
 join public.product_stats s on s.product_id = p.id;
 
@@ -143,52 +163,118 @@ join public.product_stats s on s.product_id = p.id;
 -- =====================================================================
 create or replace function public.refresh_product_stats()
 returns void language sql security definer set search_path = public as $$
-  with last_d as (
-    select product_id, max(collected_date) as ld from price_history group by product_id
+  -- 지불가(pay) = 쿠폰가가 있으면 쿠폰가, 없으면 판매가. 버킷(bk) = 지불가를 1,000원 단위로 반올림
+  with hh as (
+    select h.product_id, h.collected_date as d, h.sale_price, h.list_price, h.coupon_price,
+           coalesce(h.coupon_price, h.sale_price) as pay,
+           (round(coalesce(h.coupon_price, h.sale_price) / 1000.0) * 1000)::int as bk,
+           max(h.collected_date) over (partition by h.product_id) as ld
+    from price_history h
+  ),
+  runs as (       -- 같은 1,000원 단위 가격이 끊기지 않고 이어진 구간
+    select product_id, bk, min(d) as rs, max(d) as re
+    from (select product_id, d, bk,
+                 d - (row_number() over (partition by product_id, bk order by d))::int as grp
+          from hh) x
+    group by product_id, bk, grp
+  ),
+  cur as (        -- 마지막 기록일의 값, 지금 가격이 시작된 날(run_start)
+    select h.product_id, h.sale_price as cur_sale, h.list_price as cur_list, h.coupon_price as cur_coupon,
+           h.pay as cur_pay, r.rs as run_start
+    from hh h
+    join runs r on r.product_id = h.product_id and r.bk = h.bk and h.d between r.rs and r.re
+    where h.d = h.ld
   ),
   agg as (
-    select h.product_id,
-           min(h.sale_price)                                             as atl,
-           count(*)                                                      as days,
-           min(h.collected_date)                                         as first_date,
-           (count(*) filter (where h.sale_price >= h.list_price * 0.98))::numeric
-             / count(*)                                                  as lp_ratio,
-           percentile_cont(0.5) within group (order by h.sale_price)
-             filter (where h.collected_date > l.ld - 30)                 as base
-    from price_history h
-    join last_d l on l.product_id = h.product_id
-    group by h.product_id, l.ld
+    select product_id,
+           min(pay)                                                              as atl,
+           count(*)                                                              as days,
+           min(d)                                                                as first_date,
+           (count(*) filter (where sale_price >= list_price * 0.98))::numeric / count(*) as lp_ratio,
+           percentile_cont(0.5)  within group (order by pay) filter (where d > ld - 90) as med90,
+           percentile_cont(0.05) within group (order by pay) filter (where d > ld - 90) as p5_90
+    from hh group by product_id
+  ),
+  rank90 as (     -- 최근 90일 가격 중 지금보다 싼 날의 비율
+    select h.product_id, (count(*) filter (where h.pay < c.cur_pay))::numeric / count(*) as pct
+    from hh h join cur c on c.product_id = h.product_id
+    where h.d > h.ld - 90
+    group by h.product_id
+  ),
+  eff as (        -- 기준가: 지금 가격이 시작되기 직전 20일 중 연속 3일 이상 유지된 가격의 최저 (1,000원 단위)
+    select c.product_id,
+           min(r.bk) filter (where least(r.re, c.run_start - 1) - greatest(r.rs, c.run_start - 20) + 1 >= 3) as eff_low
+    from cur c join runs r on r.product_id = c.product_id
+    where r.re >= c.run_start - 20 and r.rs <= c.run_start - 1
+    group by c.product_id
+  ),
+  peak as (       -- 지금 가격이 시작되기 직전 35일의 최고 지불가 (미리 올려두기 확인용)
+    select c.product_id, max(h.pay) as peak35
+    from cur c join hh h on h.product_id = c.product_id and h.d between c.run_start - 35 and c.run_start - 1
+    group by c.product_id
+  ),
+  before as (     -- 올리기 전 가격: 지금 가격이 시작되기 36~90일 전의 중앙값과 상위 25% 가격
+    select c.product_id,
+           percentile_cont(0.5)  within group (order by h.pay) as med_before,
+           percentile_cont(0.75) within group (order by h.pay) as p75_before,
+           count(*) as n_before
+    from cur c join hh h on h.product_id = c.product_id and h.d between c.run_start - 90 and c.run_start - 36
+    group by c.product_id
   ),
   atl_date as (
-    select distinct on (h.product_id) h.product_id, h.collected_date
-    from price_history h join agg a on a.product_id = h.product_id and h.sale_price = a.atl
-    order by h.product_id, h.collected_date desc
+    select distinct on (h.product_id) h.product_id, h.d
+    from hh h join agg a on a.product_id = h.product_id and h.pay = a.atl
+    order by h.product_id, h.d desc
   ),
   calc as (
-    select p.id as product_id, a.atl, d.collected_date as atl_date, a.days, a.first_date,
-           a.lp_ratio,
-           coalesce(a.base, p.current_price)::int                                as base,
-           greatest(0, (p.list_price - p.current_price)::numeric / p.list_price)   as disp,
-           greatest(-1, least(1, (coalesce(a.base, p.current_price) - p.current_price)::numeric
-                                 / coalesce(a.base, p.current_price)))            as real,
-           p.current_price
-    from products p
-    join agg a      on a.product_id = p.id
-    join atl_date d on d.product_id = p.id
+    select c.product_id, a.atl, ad.d as atl_date, a.days, a.first_date, a.lp_ratio,
+           c.cur_sale, c.cur_list, c.cur_coupon, c.cur_pay,
+           round(a.med90)::int                                        as med90,
+           coalesce(e.eff_low, round(a.p5_90)::int, c.cur_pay)        as ref20,
+           case when e.eff_low is not null then 'effective' else 'p5' end as ref_source,
+           coalesce(r9.pct, 0)                                        as pct,
+           pk.peak35, b.med_before, b.p75_before, coalesce(b.n_before, 0) as n_before,
+           greatest(0, (c.cur_list - c.cur_sale)::numeric / c.cur_list) as disp
+    from cur c
+    join agg a       on a.product_id = c.product_id
+    join atl_date ad on ad.product_id = c.product_id
+    left join eff e     on e.product_id = c.product_id
+    left join rank90 r9 on r9.product_id = c.product_id
+    left join peak pk   on pk.product_id = c.product_id
+    left join before b  on b.product_id = c.product_id
+  ),
+  calc1 as (      -- 미리 올려두기: 직전 35일 최고가가 그전에 자주 팔리던 가격(상위 25%)보다도 15% 이상 높았고,
+                  -- 지금은 올리기 전 가격(중앙값) 근처로 돌아옴. 정직형의 정가처럼 전에도 팔리던 가격은 걸리지 않는다
+    select calc.*,
+           coalesce(n_before >= 10 and peak35 >= p75_before * 1.15 and cur_pay <= med_before * 1.05, false) as raised
+    from calc
+  ),
+  calc1b as (     -- 미리 올려두기가 보이면 기준가를 올리기 전 가격으로 바꾼다 (20일 기준의 빈틈을 막는다)
+    select calc1.*,
+           case when raised then (round(med_before / 1000.0) * 1000)::int else ref20 end as ref,
+           case when raised then 'before_raise' else ref_source end as ref_src
+    from calc1
+  ),
+  calc2 as (
+    select calc1b.*,
+           greatest(-1, least(1, (ref - cur_pay)::numeric / ref))     as real20,
+           greatest(-1, least(1, (med90 - cur_pay)::numeric / med90)) as real_med
+    from calc1b
   )
   insert into product_stats as ps (product_id, all_time_low, all_time_low_date, is_new_low, base_price,
-         display_discount, real_discount, list_price_day_ratio, days_collected,
-         first_collected_date, trust_grade, updated_at)
-  select c.product_id, c.atl, c.atl_date, false, c.base, c.disp, c.real, c.lp_ratio, c.days,
-         c.first_date,
+         display_discount, real_discount, list_price_day_ratio, days_collected, first_collected_date,
+         trust_grade, median_90, real_discount_median, pct_rank_90, raised_before_sale, raised_peak,
+         ref_source, pay_price, coupon_price, updated_at)
+  select product_id, atl, atl_date, false, ref, disp, real20, lp_ratio, days, first_date,
          case
-           when c.days < 7 then 'insufficient'
-           when c.disp >= 0.30 and c.lp_ratio < 0.10 and c.real < 0.05 then 'inflated'
-           when c.real >= 0.10 or (c.current_price <= c.atl * 1.02 and c.real >= 0.03) then 'real'
+           when days < 7 then 'insufficient'
+           when raised and disp >= 0.10 then 'inflated'                           -- 미리 올려두고 할인 표시
+           when disp >= 0.30 and lp_ratio < 0.10 and real20 < 0.05 then 'inflated' -- 정가 부풀리기
+           when real20 >= 0.10 or (cur_pay <= atl * 1.02 and real20 >= 0.03) then 'real'
            else 'normal'
          end,
-         now()
-  from calc c
+         med90, real_med, pct, raised, peak35, ref_src, cur_pay, cur_coupon, now()
+  from calc2
   on conflict (product_id) do update set
     is_new_low           = excluded.all_time_low < ps.all_time_low,
     all_time_low         = excluded.all_time_low,
@@ -200,6 +286,14 @@ returns void language sql security definer set search_path = public as $$
     days_collected       = excluded.days_collected,
     first_collected_date = excluded.first_collected_date,
     trust_grade          = excluded.trust_grade,
+    median_90            = excluded.median_90,
+    real_discount_median = excluded.real_discount_median,
+    pct_rank_90          = excluded.pct_rank_90,
+    raised_before_sale   = excluded.raised_before_sale,
+    raised_peak          = excluded.raised_peak,
+    ref_source           = excluded.ref_source,
+    pay_price            = excluded.pay_price,
+    coupon_price         = excluded.coupon_price,
     updated_at           = now();
 $$;
 
@@ -213,10 +307,11 @@ begin
   insert into notifications (user_id, product_id, type, message, price)
   select w.user_id, p.id, 'target_price',
          format('%s 가격이 %s원으로 내려가 목표가 %s원 이하가 되었어요', p.name,
-                to_char(p.current_price, 'FM999,999,999'), to_char(w.target_price, 'FM999,999,999')),
-         p.current_price
+                to_char(coalesce(s.pay_price, p.current_price), 'FM999,999,999'), to_char(w.target_price, 'FM999,999,999')),
+         coalesce(s.pay_price, p.current_price)
   from watchlists w join products p on p.id = w.product_id
-  where w.notify_target and not p.is_soldout and p.current_price <= w.target_price
+  left join product_stats s on s.product_id = p.id
+  where w.notify_target and not p.is_soldout and coalesce(s.pay_price, p.current_price) <= w.target_price
     and not exists (select 1 from notifications n
                     where n.user_id = w.user_id and n.product_id = p.id
                       and n.type = 'target_price' and n.created_at > now() - interval '24 hours');

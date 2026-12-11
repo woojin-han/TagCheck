@@ -31,6 +31,14 @@ export interface ProductCard {
   prev_price: number | null;
   prev_since: string | null;
   last_date: string;
+  median_90: number | null;            // 최근 90일 지불가 중앙값
+  real_discount_median: number | null; // 90일 중앙값 대비 할인율
+  pct_rank_90: number | null;          // 90일 중 지금보다 싼 날의 비율 (0 = 가장 쌈)
+  raised_before_sale: boolean;         // 할인 직전 35일 안에 가격을 올렸다가 내림
+  raised_peak: number | null;          // 그때의 최고가
+  ref_source: 'effective' | 'p5' | 'before_raise' | null; // 기준가(base_price) 출처
+  pay_price: number | null;            // 지금 실제로 내는 돈 (쿠폰가가 있으면 쿠폰가)
+  coupon_price: number | null;         // 지금 쿠폰가
 }
 
 export interface PricePoint {

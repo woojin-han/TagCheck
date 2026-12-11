@@ -4,9 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useApp } from './AppState';
-import { supabase } from '@/lib/supabase';
 
-/** 데이터가 바뀌었을 때(하루 지나기 등) 화면들이 다시 불러오도록 알리는 이벤트 */
+/** 데이터가 바뀌었을 때(AI 정규화 등) 화면들이 다시 불러오도록 알리는 이벤트 */
 export const DATA_EVENT = 'tagcheck:data';
 
 const ListIcon = () => (
@@ -16,13 +15,11 @@ const ListIcon = () => (
 );
 
 export default function Header() {
-  const { session, nickname, isAdmin, notis, unread, markRead, signOut, reloadNotis } = useApp();
+  const { session, nickname, notis, unread, markRead, signOut } = useApp();
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const [bell, setBell] = useState(false);
   const [q, setQ] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState('');
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -31,20 +28,6 @@ export default function Header() {
     document.addEventListener('click', close); document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('click', close); document.removeEventListener('keydown', esc); };
   }, []);
-
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 5000); return () => clearTimeout(t); }, [toast]);
-
-  async function nextDay() {
-    if (!supabase || busy) return;
-    setBusy(true); setMenu(false);
-    const { data, error } = await supabase.rpc('sim_next_day');
-    setBusy(false);
-    if (error) { setToast(`하루 지나기 실패: ${error.message}`); return; }
-    const r = data as { date: string; new_lows: number; notifications: number };
-    setToast(`${r.date} 가격이 나왔어요. 새 최저가 ${r.new_lows}개, 내 알림 ${r.notifications}개`);
-    window.dispatchEvent(new Event(DATA_EVENT));
-    reloadNotis();
-  }
 
   function search(e: FormEvent) {
     e.preventDefault();
@@ -63,7 +46,6 @@ export default function Header() {
               <Link href="/me">마이 (관심 상품, 찜, 알림)</Link>
               {session ? (
                 <>
-                  {isAdmin && <button type="button" onClick={nextDay} disabled={busy}>{busy ? '계산 중…' : '하루 지나기 (관리자)'}</button>}
                   <button type="button" onClick={() => { signOut(); router.push('/'); }}>로그아웃</button>
                 </>
               ) : (
@@ -109,7 +91,6 @@ export default function Header() {
             : <Link className="btn line" href="/login">로그인</Link>}
         </div>
       </div>
-      {toast && <div className="toast" role="status">{toast}</div>}
     </header>
   );
 }

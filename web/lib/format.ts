@@ -28,21 +28,32 @@ export const tint = (id: number) => BG[id % BG.length];
 /** 택이 살짝 기울어진 각도 */
 export const tilt = (i: number) => [-2, 1.5, -1, 2, -1.5, 1, -2.5, 1.8][i % 8];
 
+/** 기준가가 어떻게 정해졌는지 */
+export const REF_SOURCE: Record<string, string> = {
+  effective: '할인 직전 20일 중 3일 이상 유지된 최저가',
+  p5: '기록이 짧아 최근 90일 하위 5% 가격으로 대신',
+  before_raise: '가격을 올리기 전 가격 (미리 올려두기 보정)',
+};
+
 /** 판정 이유를 한 문장으로 (DB 계산값만 사용) */
 export function verdict(p: ProductCard): string {
   const lpDays = Math.round(p.list_price_day_ratio * p.days_collected);
-  const real = Math.max(0, p.real_discount);
+  const r = p.real_discount;
+  const coupon = p.coupon_price ? ' (쿠폰 적용가 기준)' : '';
   switch (p.trust_grade) {
     case 'insufficient':
       return `기록이 ${p.days_collected}일뿐이에요. 판단하려면 최소 7일이 필요해요.`;
     case 'inflated':
+      if (p.raised_before_sale && p.raised_peak)
+        return `할인 직전에 최고 ${won(p.raised_peak)}까지 가격을 올렸다가 내렸어요. 올리기 전 가격(${won(p.base_price)})과 비교하면 실제 할인은 ${pct(Math.max(0, r))}예요.`;
       return `${p.days_collected}일 동안 정가(${won(p.list_price)})로 팔린 날이 ${lpDays}일이에요. ${pct(p.display_discount)} 할인은 사실상 평소 가격이에요.`;
     case 'real':
-      return p.is_all_time_low
-        ? `평소(${won(p.base_price)})보다 ${pct(real)} 싸고, 기록 중 역대 최저가예요.`
-        : `평소(${won(p.base_price)})보다 ${pct(real)} 싸요.`;
+      if (r >= 0.1)
+        return `할인 직전 20일 기준가(${won(p.base_price)})보다 ${pct(r)} 싸요${coupon}.${p.is_all_time_low ? ' 기록 중 역대 최저가예요.' : ''}`;
+      return `역대 최저가 근처이고, 기준가(${won(p.base_price)})보다 ${pct(r)} 싸요${coupon}.`;
     default:
-      return `평소 가격(${won(p.base_price)})과 비슷해요. 급하지 않다면 기다려 보세요.`;
+      if (r <= -0.05) return `할인 직전 20일 기준가(${won(p.base_price)})보다 ${pct(-r)} 비싸요. 급하지 않다면 기다려 보세요.`;
+      return `기준가(${won(p.base_price)})와 비슷해요. 급하지 않다면 기다려 보세요.`;
   }
 }
 

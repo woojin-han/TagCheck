@@ -23,9 +23,6 @@ grant select on public.profiles to authenticated;
 grant update (nickname) on public.profiles to authenticated;
 grant select on public.app_admins to authenticated;
 
--- 하루 지나기 (함수 안에서 관리자인지 다시 확인한다)
-grant execute on function public.sim_next_day() to authenticated;
-
 -- 서버(API 라우트)의 service_role: AI 요약 저장, 품번 정규화
 grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
