@@ -43,7 +43,7 @@ export default function Detail() {
     setHist((h as PricePoint[]) ?? []);
     if (card.model_id) {
       const { data: s } = await supabase.from('product_cards').select('*').eq('model_id', card.model_id).order('current_price');
-      setSame((s as ProductCard[]) ?? []);
+      setSame(((s as ProductCard[]) ?? []).slice().sort((x, y) => x.current_price - y.current_price)); // 가장 싼 곳이 맨 위
     } else setSame([]);
     // AI 한 줄 요약 (서버에서 만들고 저장한다. 키가 없으면 규칙 기반 문장)
     const fallback = () => setAi(card.ai_summary ? { text: card.ai_summary, source: 'cache' } : { text: verdict(card), source: 'rule' });
