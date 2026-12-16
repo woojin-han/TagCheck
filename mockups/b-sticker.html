@@ -143,7 +143,7 @@ function tagCard(p,i){const s=p.s,st=stickers(p);return `<div class="hang" style
   <div class="facts"><span>스티커 ${st.length}장, ${s.days}일 기록</span><span>최저 ${n(s.atl)}원</span></div></div></div>`}
 function home(){app.innerHTML=`<section class="top"><div><h1>스티커가 몇 장 붙었는지 보세요</h1><p>가격이 내릴 때마다 스티커를 한 장씩 붙였습니다. 정가로 팔린 적 없이 처음부터 할인 스티커만 붙어 있다면 부풀린 할인입니다.</p></div>
   <div class="keys"><span><i style="background:var(--st-sale)"></i>지금 가격</span><span><i style="background:var(--st-low)"></i>역대 최저가</span><span><i style="background:var(--st-old);outline:1px solid var(--wall-2)"></i>이전 가격</span></div></section>
-  <div class="filters">${Object.values(CAT).map((c,i)=>`<button class="f ${i?'':'on'}">${c}</button>`).join('')}<button class="f">무신사</button><button class="f">29CM</button><button class="f">브랜드몰</button><button class="f">역대 최저가만</button><button class="f">부풀림 의심 숨기기</button></div>
+  <div class="filters">${Object.values(CAT).map((c,i)=>`<button class="f ${i?'':'on'}">${c}</button>`).join('')}<button class="f">데모몰A</button><button class="f">데모몰B</button><button class="f">데모몰C</button><button class="f">역대 최저가만</button><button class="f">부풀림 의심 숨기기</button></div>
   <div class="rack"><div class="tags">${[...products].sort((a,b)=>b.s.real-a.s.real).map(tagCard).join('')}</div></div>`}
 function detail(id){const p=P(id),s=p.s,st=stickers(p),never=s.lpDays===0;
   app.innerHTML=`<a class="back" href="#/">행거로 돌아가기</a><div class="dgrid"><aside class="bigtag"><div class="tag">

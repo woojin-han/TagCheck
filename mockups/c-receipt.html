@@ -144,7 +144,7 @@ function home(){const c={real:0,inflated:0};products.forEach(p=>c[p.s.grade]=(c[
   <div class="rc today"><div class="hdr"><b>오늘의 계산</b><span>2026-11-29 21:00 수집분</span></div>
   <div class="ln"><span>측정한 상품</span><span>32,410</span></div><div class="ln"><span>역대 최저가 갱신</span><span>1,204</span></div><div class="ln"><span>24시간 가격 하락</span><span>3,877</span></div>
   <div class="ln tot"><span>부풀림 의심</span><span>18.2%</span></div></div></section>
-  <div class="filters">${Object.values(CAT).map((x,i)=>`<button class="f ${i?'':'on'}">${x}</button>`).join('')}<button class="f">무신사</button><button class="f">29CM</button><button class="f">브랜드몰</button><button class="f">역대 최저가만</button><button class="f">부풀림 의심 숨기기</button></div>
+  <div class="filters">${Object.values(CAT).map((x,i)=>`<button class="f ${i?'':'on'}">${x}</button>`).join('')}<button class="f">데모몰A</button><button class="f">데모몰B</button><button class="f">데모몰C</button><button class="f">역대 최저가만</button><button class="f">부풀림 의심 숨기기</button></div>
   <div class="grid">${[...products].sort((a,b)=>b.s.real-a.s.real).map(slip).join('')}</div>`}
 function detail(id){const p=P(id),s=p.s,stp=STAMP[s.grade];
   const rows=p.h.map((v,i)=>{const d=i?v-p.h[i-1]:0;return `<div class="ln ${v===s.atl&&i===p.h.lastIndexOf(s.atl)?'atl':''}"><span>${s.dates[i]}</span><span>${d?`<em class="chg ${d>0?'up':''}" style="font-style:normal">${d>0?'▲':'▼'}${n(Math.abs(d))}</em> `:''}${n(v)}</span></div>`}).join('');

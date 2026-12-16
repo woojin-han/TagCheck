@@ -42,7 +42,7 @@ export default function Detail() {
     setP(card);
     if (!card) return;
     setTarget((t) => t || String(card.all_time_low));
-    const { data: h } = await supabase.from('price_history').select('collected_date, sale_price, list_price')
+    const { data: h } = await supabase.from('price_history').select('collected_date, sale_price, list_price, coupon_price')
       .eq('product_id', pid).order('collected_date', { ascending: true }).limit(1000);
     setHist((h as PricePoint[]) ?? []);
     if (card.model_id) {
@@ -156,6 +156,7 @@ export default function Detail() {
                 {r ? `${r}일` : '전체'}</button>))}
           </div>
           <PriceChart h={shown} list={p.list_price} />
+          {shown.some((d) => d.coupon_price) && <p className="chart-note">쿠폰이 있던 날은 쿠폰 적용가(실제로 내는 돈)로 그렸어요.</p>}
           {same.length > 1 && (
             <>
               <h2 style={{ marginTop: 18 }}>다른 쇼핑몰 가격</h2>

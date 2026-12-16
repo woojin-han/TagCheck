@@ -8,14 +8,14 @@
   const seq = (...parts) => parts.flatMap(([n, p]) => Array(n).fill(p));
 
   const RAW = [
-    { id: 1, platform: '무신사', brand: 'NORTHLINE', name: '헤비 구스다운 숏패딩 자켓', cat: 'outer', emoji: '🧥', bg: '#2b2d42', list: 299000, h: seq([16, 119000]) },
-    { id: 2, platform: '29CM', brand: 'NIKE', name: '에어포스 1 \'07 화이트 DD1391-100', cat: 'shoes', emoji: '👟', bg: '#dfe7ef', list: 139000, h: seq([12, 139000], [3, 109000], [1, 99000]), compare: [['29CM', 99000], ['무신사', 109000], ['브랜드몰', 139000]] },
-    { id: 3, platform: '무신사', brand: 'adidas', name: '삼바 OG 블랙 B75807', cat: 'shoes', emoji: '👟', bg: '#e9e4da', list: 139000, h: seq([8, 125000], [8, 129000]) },
-    { id: 4, platform: '무신사', brand: 'MODERNE', name: '울 블렌드 케이블 니트', cat: 'top', emoji: '🧶', bg: '#efe2d0', list: 89000, h: seq([16, 49000]) },
-    { id: 5, platform: '29CM', brand: 'DENIMLAB', name: '와이드 스트레이트 데님 팬츠', cat: 'bottom', emoji: '👖', bg: '#d6e2f0', list: 79000, h: seq([10, 79000], [6, 59000]) },
-    { id: 6, platform: '브랜드몰', brand: 'BASIC FIT', name: '오버핏 기모 후드 스웨트셔츠', cat: 'top', emoji: '👕', bg: '#e3e8e1', list: 69000, h: seq([5, 59000], [4, 55000], [6, 59000], [1, 57000]) },
-    { id: 7, platform: '무신사', brand: 'New Balance', name: '530 화이트 실버 MR530SG', cat: 'shoes', emoji: '👟', bg: '#eceff3', list: 129000, h: seq([3, 99000]), offset: 13 },
-    { id: 8, platform: '29CM', brand: 'ATELIER K', name: '캐시미어 블렌드 싱글 코트', cat: 'outer', emoji: '🧥', bg: '#d9cbbd', list: 259000, h: seq([9, 259000], [3, 207200], [3, 194250], [1, 181300]), soldoutNo: true },
+    { id: 1, platform: '데모몰A', brand: 'NORTHLINE', name: '헤비 구스다운 숏패딩 자켓', cat: 'outer', emoji: '🧥', bg: '#2b2d42', list: 299000, h: seq([16, 119000]) },
+    { id: 2, platform: '데모몰B', brand: 'STRIDEON', name: '코트 클래식 화이트 DM-SH04-WHT', cat: 'shoes', emoji: '👟', bg: '#dfe7ef', list: 139000, h: seq([12, 139000], [3, 109000], [1, 99000]), compare: [['데모몰B', 99000], ['데모몰A', 109000], ['데모몰C', 139000]] },
+    { id: 3, platform: '데모몰A', brand: 'KICKLAB', name: '캔버스 로우 블랙 DM-SH05-BLK', cat: 'shoes', emoji: '👟', bg: '#e9e4da', list: 139000, h: seq([8, 125000], [8, 129000]) },
+    { id: 4, platform: '데모몰A', brand: 'MODERNE', name: '울 블렌드 케이블 니트', cat: 'top', emoji: '🧶', bg: '#efe2d0', list: 89000, h: seq([16, 49000]) },
+    { id: 5, platform: '데모몰B', brand: 'DENIMLAB', name: '와이드 스트레이트 데님 팬츠', cat: 'bottom', emoji: '👖', bg: '#d6e2f0', list: 79000, h: seq([10, 79000], [6, 59000]) },
+    { id: 6, platform: '데모몰C', brand: 'BASIC FIT', name: '오버핏 기모 후드 스웨트셔츠', cat: 'top', emoji: '👕', bg: '#e3e8e1', list: 69000, h: seq([5, 59000], [4, 55000], [6, 59000], [1, 57000]) },
+    { id: 7, platform: '데모몰A', brand: 'TRAILHAUS', name: '에어 러너 화이트 DM-SH01-WHT', cat: 'shoes', emoji: '👟', bg: '#eceff3', list: 129000, h: seq([3, 99000]), offset: 13 },
+    { id: 8, platform: '데모몰B', brand: 'ATELIER K', name: '캐시미어 블렌드 싱글 코트', cat: 'outer', emoji: '🧥', bg: '#d9cbbd', list: 259000, h: seq([9, 259000], [3, 207200], [3, 194250], [1, 181300]), soldoutNo: true },
   ];
 
   const median = (a) => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -101,7 +101,7 @@
   products.forEach((p) => (p.verdict = verdict(p, p.s)));
 
   const NOTIS = [
-    { pid: 2, type: 'target', msg: '에어포스 1 \'07 가격이 99,000원으로 내려가 목표가 100,000원 이하가 되었어요', time: '2시간 전', unread: true },
+    { pid: 2, type: 'target', msg: 'STRIDEON 코트 클래식 화이트 가격이 99,000원으로 내려가 목표가 100,000원 이하가 되었어요', time: '2시간 전', unread: true },
     { pid: 8, type: 'low', msg: '캐시미어 블렌드 싱글 코트 가격이 역대 최저가 181,300원을 기록했어요', time: '2시간 전', unread: true },
     { pid: 5, type: 'low', msg: '와이드 스트레이트 데님 팬츠 가격이 역대 최저가 59,000원을 기록했어요', time: '어제', unread: false },
   ];

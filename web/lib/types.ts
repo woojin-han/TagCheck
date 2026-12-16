@@ -45,6 +45,7 @@ export interface PricePoint {
   collected_date: string;
   sale_price: number;
   list_price: number;
+  coupon_price: number | null;
 }
 
 export interface Watch {
