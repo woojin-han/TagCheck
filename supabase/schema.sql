@@ -25,7 +25,7 @@ create table if not exists public.models (
 create table if not exists public.products (
   id             bigint generated always as identity primary key,
   is_demo        boolean not null default false,    -- 시뮬레이터가 만든 가상 데이터
-  platform       text not null,             -- musinsa | 29cm | shopify:<brand>
+  platform       text not null,             -- 쇼핑몰 이름 (지금은 데모몰A/B/C)
   external_id    text not null,             -- 쇼핑몰 상품번호
   model_id       bigint references public.models(id) on delete set null,
   name           text not null,
@@ -62,7 +62,7 @@ create table if not exists public.product_stats (
   all_time_low          integer not null,
   all_time_low_date     date    not null,
   is_new_low            boolean not null default false,  -- 이번 갱신에서 최저가가 새로 내려갔는가
-  base_price            integer not null,                -- 최근 30일 중앙값
+  base_price            integer not null,                -- 기준 가격 (할인 직전 20일 실효 최저가, 04_시스템설계.md 4절)
   display_discount      numeric(5,4) not null,           -- 표시 할인율 0~1
   real_discount         numeric(5,4) not null,           -- 실질 할인율
   list_price_day_ratio  numeric(5,4) not null,           -- 정가 판매일 비율
