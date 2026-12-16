@@ -12,14 +12,14 @@ export function Stickers({ p }: { p: ProductCard }) {
   const low = p.is_all_time_low && p.trust_grade !== 'inflated' && p.trust_grade !== 'insufficient';
   const prev = p.prev_price != null;
   return (
-    <div className="stack">
+    <div className={`stack ${prev ? 'two' : ''}`}>
       {prev && (
         <span className="st old" style={{ left: 4, top: 2, transform: 'rotate(-5deg)' }}>
           <small>{md(p.prev_since)}</small>{num(p.prev_price!)}
         </span>
       )}
       <span className={`st now ${low ? 'low' : ''}`}
-        style={{ left: prev ? 42 : 4, top: prev ? 18 : 8, transform: `rotate(${prev ? 3 : -2}deg)` }}>
+        style={{ left: prev ? 42 : 4, top: prev ? 40 : 8, transform: `rotate(${prev ? 3 : -2}deg)` }}>
         <small>{md(p.cur_since)}부터</small>{num(p.current_price)}원
       </span>
     </div>

@@ -274,11 +274,17 @@ returns void language sql security definer set search_path = public as $$
          display_discount, real_discount, list_price_day_ratio, days_collected, first_collected_date,
          trust_grade, median_90, real_discount_median, pct_rank_90, raised_before_sale, raised_peak,
          ref_source, pay_price, coupon_price, updated_at)
-  select product_id, atl, atl_date, false, ref, disp, real20, lp_ratio, days, first_date,
+  -- 할인 없음 = 쇼핑몰이 할인을 표시하지 않았고(판매가가 정가의 99% 이상) 쿠폰도 없음.
+  -- 판정할 할인이 없으므로 "진짜 할인"이 될 수 없고, 실제 할인율도 0% 위로는 잡지 않는다
+  -- (기록이 짧아 미리 올려두기를 못 잡은 상품이, 할인이 끝난 뒤에도 올려 둔 가격과 비교되는 것을 막는다)
+  select product_id, atl, atl_date, false, ref, disp,
+         case when cur_sale >= cur_list * 0.99 and cur_coupon is null then least(real20, 0) else real20 end,
+         lp_ratio, days, first_date,
          case
            when days < 7 then 'insufficient'
            when raised and disp >= 0.10 then 'inflated'                           -- 미리 올려두고 할인 표시
            when disp >= 0.30 and lp_ratio < 0.10 and real20 < 0.05 then 'inflated' -- 정가 부풀리기
+           when cur_sale >= cur_list * 0.99 and cur_coupon is null then 'normal'  -- 할인 없음
            when real20 >= 0.10 or (cur_pay <= atl * 1.02 and real20 >= 0.03) then 'real'
            else 'normal'
          end,

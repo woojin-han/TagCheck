@@ -60,7 +60,7 @@ header{background:var(--tag);border-bottom:1px solid var(--wall-2);position:stic
 .brand{font-weight:800;font-size:12px;margin-top:10px;letter-spacing:.02em}
 .nm{font-size:13px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .printed{margin-top:10px;font-size:13px;color:var(--ink-2)}
-.stack{position:relative;height:66px;margin-top:6px}
+.stack{position:relative;height:66px;margin-top:6px}.stack.two{height:96px} /* 이전 가격 숫자가 다 보이도록 지금 가격 스티커를 아래로 */
 .st{position:absolute;font-family:var(--marker);border-radius:6px;padding:4px 10px 3px;line-height:1.15;box-shadow:0 1px 2px rgba(0,0,0,.18)}
 .st small{display:block;font-family:var(--body);font-size:10px;font-weight:700;opacity:.8}
 .st.old{background:var(--st-old);color:#8b929c;font-size:17px;text-decoration:line-through}
@@ -73,6 +73,7 @@ header{background:var(--tag);border-bottom:1px solid var(--wall-2);position:stic
 
 /* A안 줄자 */
 .tape{position:relative;height:64px}
+.tape.lift-top{margin-top:20px}.tape.lift-bot{margin-bottom:20px}
 .tape .band{position:absolute;left:0;right:0;top:16px;height:28px;background:var(--tape);border:1px solid var(--tape-edge);border-radius:3px;overflow:hidden}
 .tape .ticks{position:absolute;inset:0;background-image:repeating-linear-gradient(90deg,var(--tape-ink) 0 1px,transparent 1px 100%);background-size:var(--tick) 7px;background-repeat:repeat-x;opacity:.55}
 .tape .ticks.major{background-size:calc(var(--tick)*5) 13px;opacity:.8}
@@ -84,9 +85,11 @@ header{background:var(--tag);border-bottom:1px solid var(--wall-2);position:stic
 .mk.list .pin{background:var(--inflated);opacity:.7}
 .mk.base .pin{background:var(--ink-2);height:52px;margin-top:8px}
 .mk.low .pin{background:var(--low)}
-.mk span{position:absolute;top:-16px;color:var(--ink-2)}
-.mk.cur span{color:var(--ink);font-weight:700}.mk.list span{color:var(--inflated);right:-2px}
+.mk span{position:absolute;top:-16px;left:50%;transform:translateX(calc(-50% + var(--sh,0px)));color:var(--ink-2)}
+.mk.cur span{color:var(--ink);font-weight:700}.mk.list span{color:var(--inflated)}
+.mk.list.up span{top:-35px}
 .mk.low span{color:var(--low);top:auto;bottom:-16px}.mk.base span{top:auto;bottom:-16px}
+.mk.low.down span{bottom:-35px}
 @media (prefers-reduced-motion:no-preference){.mk.cur{animation:slide .7s ease-out}@keyframes slide{from{left:var(--from)}}}
 
 /* 상세 (A안 구조, B안 색) */

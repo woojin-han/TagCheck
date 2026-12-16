@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { PricePoint, ProductCard, Watch } from '@/lib/types';
-import { md, num, pct, REF_SOURCE, verdict, won } from '@/lib/format';
+import { md, noDiscount, num, pct, REF_SOURCE, verdict, won } from '@/lib/format';
 import { useApp } from '@/components/AppState';
 import { DATA_EVENT } from '@/components/Header';
 import { GradeDot, Pic, Stickers } from '@/components/TagCard';
@@ -104,8 +104,8 @@ export default function Detail() {
             <div className="sub">{p.platform}에서 판매 중 · {md(p.first_collected_date)}부터 {p.days_collected}일 기록 (가상 데이터)</div>
             <h1>{p.name}</h1>
             <div className="three">
-              <div><small>현재 할인가</small><b>{num(p.current_price)}원</b>{p.coupon_price ? <small className="cpn">쿠폰 적용 시 {num(p.coupon_price)}원</small> : null}</div>
-              <div><small>정가</small><b style={{ color: '#8b929c', textDecoration: 'line-through' }}>{num(p.list_price)}원</b></div>
+              <div><small>{noDiscount(p) ? '현재 가격' : '현재 할인가'}</small><b>{num(p.current_price)}원</b>{p.coupon_price ? <small className="cpn">쿠폰 적용 시 {num(p.coupon_price)}원</small> : null}</div>
+              <div><small>정가</small><b style={noDiscount(p) ? { color: '#8b929c' } : { color: '#8b929c', textDecoration: 'line-through' }}>{num(p.list_price)}원</b></div>
               <div><small>역대 최저가 ({md(p.all_time_low_date)})</small><b style={{ color: 'var(--low)' }}>{num(p.all_time_low)}원</b></div>
             </div>
             <div className="acts-row">
@@ -128,9 +128,13 @@ export default function Detail() {
         )}
         <div className="explain">
           <div>쇼핑몰이 말하는 할인<b style={{ color: 'var(--inflated)' }}>{pct(p.display_discount)}</b>정가 {num(p.list_price)}원 기준</div>
-          <div>할인 직전 기준가 대비
-            <b style={{ color: real >= 0.1 ? 'var(--real)' : real <= -0.05 ? 'var(--inflated)' : 'var(--ink)' }}>{real < 0 ? `${pct(-real)} 비쌈` : pct(real)}</b>
-            기준가 {num(p.base_price)}원 · {REF_SOURCE[p.ref_source ?? 'effective']}{p.coupon_price ? ' · 쿠폰 적용가로 비교' : ''}</div>
+          {noDiscount(p) && real >= 0 ? (
+            <div>할인 직전 기준가 대비<b>할인 없음</b>쇼핑몰이 지금 할인을 표시하지 않았어요</div>
+          ) : (
+            <div>할인 직전 기준가 대비
+              <b style={{ color: real >= 0.1 ? 'var(--real)' : real <= -0.05 ? 'var(--inflated)' : 'var(--ink)' }}>{real < 0 ? `${pct(-real)} 비쌈` : pct(real)}</b>
+              기준가 {num(p.base_price)}원 · {REF_SOURCE[p.ref_source ?? 'effective']}{p.coupon_price ? ' · 쿠폰 적용가로 비교' : ''}</div>
+          )}
           <div>최근 90일 중앙값 대비
             <b style={{ color: realMed >= 0.1 ? 'var(--real)' : 'var(--ink)' }}>{realMed < 0 ? `${pct(-realMed)} 비쌈` : pct(realMed)}</b>
             중앙값 {num(p.median_90 ?? p.base_price)}원 · 90일 중 지금보다 싼 날 {pct(p.pct_rank_90 ?? 0)}</div>

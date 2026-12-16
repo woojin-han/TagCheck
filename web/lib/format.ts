@@ -35,6 +35,9 @@ export const REF_SOURCE: Record<string, string> = {
   before_raise: '가격을 올리기 전 가격 (미리 올려두기 보정)',
 };
 
+/** 쇼핑몰이 할인을 표시하지 않았고 쿠폰도 없음 (판매가가 정가의 99% 이상). DB 판정 조건과 같다 */
+export const noDiscount = (p: ProductCard) => p.current_price >= p.list_price * 0.99 && !p.coupon_price;
+
 /** 판정 이유를 한 문장으로 (DB 계산값만 사용) */
 export function verdict(p: ProductCard): string {
   const lpDays = Math.round(p.list_price_day_ratio * p.days_collected);
@@ -53,6 +56,7 @@ export function verdict(p: ProductCard): string {
       return `역대 최저가 근처이고, 기준가(${won(p.base_price)})보다 ${pct(r)} 싸요${coupon}.`;
     default:
       if (r <= -0.05) return `할인 직전 20일 기준가(${won(p.base_price)})보다 ${pct(-r)} 비싸요. 급하지 않다면 기다려 보세요.`;
+      if (noDiscount(p)) return `지금은 할인 중이 아니에요. 정가(${won(p.list_price)}) 그대로 팔고 있어요.`;
       return `기준가(${won(p.base_price)})와 비슷해요. 급하지 않다면 기다려 보세요.`;
   }
 }
