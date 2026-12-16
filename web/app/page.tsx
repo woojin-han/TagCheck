@@ -72,7 +72,7 @@ function Home() {
     return s;
   };
   const inflated = rows.filter((r) => r.trust_grade === 'inflated').length;
-  const lows = rows.filter((r) => r.is_all_time_low && r.trust_grade === 'real').length;
+  const lows = rows.filter((r) => r.is_all_time_low).length; // '역대 최저가만' 필터와 같은 기준
   const lastDate = rows.reduce((m, r) => (r.last_date > m ? r.last_date : m), '');
   const hidden = (['real', 'normal', 'inflated', 'insufficient'] as Grade[]).filter((g) => !grades.has(g));
   const applied = [
