@@ -29,11 +29,15 @@ export default function Detail() {
   const [target, setTarget] = useState('');
   const [nTarget, setNTarget] = useState(true);
   const [nLow, setNLow] = useState(true);
+  const [loadErr, setLoadErr] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const load = useCallback(async () => {
-    if (!supabase || !pid) return;
-    const { data } = await supabase.from('product_cards').select('*').eq('id', pid).maybeSingle();
+    if (!supabase) return;
+    if (!Number.isInteger(pid) || pid <= 0) { setP(null); return; } // /products/abc 같은 주소
+    const { data, error } = await supabase.from('product_cards').select('*').eq('id', pid).maybeSingle();
+    if (error) { setLoadErr(error.message); return; }
+    setLoadErr('');
     const card = (data as ProductCard) ?? null;
     setP(card);
     if (!card) return;
@@ -65,6 +69,7 @@ export default function Detail() {
   }, [session, p]);
 
   if (!supabase) return <Setup />;
+  if (loadErr && !p) return <div className="notice">상품을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요. ({loadErr})</div>;
   if (p === undefined) return <p className="loading">불러오는 중…</p>;
   if (p === null) return <div className="notice">상품을 찾을 수 없어요. <Link href="/">목록으로</Link></div>;
 
