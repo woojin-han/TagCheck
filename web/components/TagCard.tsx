@@ -9,7 +9,7 @@ import { useApp } from './AppState';
 
 /** 가격 스티커 묶음: 바로 전 가격(회색) 위에 지금 가격(주황, 최저가면 노랑) */
 export function Stickers({ p }: { p: ProductCard }) {
-  const low = p.is_all_time_low && p.trust_grade !== 'inflated' && p.trust_grade !== 'insufficient';
+  const low = p.is_all_time_low; // 역대 최저가면 판정과 관계없이 노란 스티커
   const prev = p.prev_price != null;
   return (
     <div className={`stack ${prev ? 'two' : ''}`}>
