@@ -25,7 +25,7 @@ create table if not exists public.models (
 create table if not exists public.products (
   id             bigint generated always as identity primary key,
   is_demo        boolean not null default false,    -- 시뮬레이터가 만든 가상 데이터
-  platform       text not null,             -- musinsa | 29cm | shopify:<brand>
+  platform       text not null,             -- 쇼핑몰 이름 (지금은 데모몰A/B/C)
   external_id    text not null,             -- 쇼핑몰 상품번호
   model_id       bigint references public.models(id) on delete set null,
   name           text not null,
@@ -62,7 +62,7 @@ create table if not exists public.product_stats (
   all_time_low          integer not null,
   all_time_low_date     date    not null,
   is_new_low            boolean not null default false,  -- 이번 갱신에서 최저가가 새로 내려갔는가
-  base_price            integer not null,                -- 최근 30일 중앙값
+  base_price            integer not null,                -- 기준 가격 (할인 직전 20일 실효 최저가, 04_시스템설계.md 4절)
   display_discount      numeric(5,4) not null,           -- 표시 할인율 0~1
   real_discount         numeric(5,4) not null,           -- 실질 할인율
   list_price_day_ratio  numeric(5,4) not null,           -- 정가 판매일 비율
@@ -221,6 +221,11 @@ returns void language sql security definer set search_path = public as $$
     from cur c join hh h on h.product_id = c.product_id and h.d between c.run_start - 90 and c.run_start - 36
     group by c.product_id
   ),
+  usual as (      -- 평소 가격: 지금 가격이 시작되기 36일 전까지 가장 많은 날 팔린 가격 (1,000원 단위)
+    select c.product_id, mode() within group (order by h.bk) as usual_bk
+    from cur c join hh h on h.product_id = c.product_id and h.d <= c.run_start - 36
+    group by c.product_id
+  ),
   atl_date as (
     select distinct on (h.product_id) h.product_id, h.d
     from hh h join agg a on a.product_id = h.product_id and h.pay = a.atl
@@ -233,7 +238,7 @@ returns void language sql security definer set search_path = public as $$
            coalesce(e.eff_low, round(a.p5_90)::int, c.cur_pay)        as ref20,
            case when e.eff_low is not null then 'effective' else 'p5' end as ref_source,
            coalesce(r9.pct, 0)                                        as pct,
-           pk.peak35, b.med_before, b.p75_before, coalesce(b.n_before, 0) as n_before,
+           pk.peak35, b.med_before, b.p75_before, coalesce(b.n_before, 0) as n_before, u.usual_bk,
            greatest(0, (c.cur_list - c.cur_sale)::numeric / c.cur_list) as disp
     from cur c
     join agg a       on a.product_id = c.product_id
@@ -242,11 +247,15 @@ returns void language sql security definer set search_path = public as $$
     left join rank90 r9 on r9.product_id = c.product_id
     left join peak pk   on pk.product_id = c.product_id
     left join before b  on b.product_id = c.product_id
+    left join usual u   on u.product_id = c.product_id
   ),
   calc1 as (      -- 미리 올려두기: 직전 35일 최고가가 그전에 자주 팔리던 가격(상위 25%)보다도 15% 이상 높았고,
-                  -- 지금은 올리기 전 가격(중앙값) 근처로 돌아옴. 정직형의 정가처럼 전에도 팔리던 가격은 걸리지 않는다
+                  -- 지금은 올리기 전 가격(중앙값) 근처로 돌아옴. 정직형의 정가처럼 전에도 팔리던 가격은 걸리지 않는다.
+                  -- 또 최고가가 평소 가격(가장 많은 날 팔린 가격)보다도 15% 이상 높아야 한다.
+                  -- 긴 할인 기간 뒤 원래 정가로 돌아온 것을 "올렸다"로 잘못 보지 않게 한다
     select calc.*,
-           coalesce(n_before >= 10 and peak35 >= p75_before * 1.15 and cur_pay <= med_before * 1.05, false) as raised
+           coalesce(n_before >= 10 and peak35 >= p75_before * 1.15 and cur_pay <= med_before * 1.05
+                    and peak35 >= usual_bk * 1.15, false) as raised
     from calc
   ),
   calc1b as (     -- 미리 올려두기가 보이면 기준가를 올리기 전 가격으로 바꾼다 (20일 기준의 빈틈을 막는다)
