@@ -185,13 +185,13 @@ function tape(p){const s=p.s,lo=Math.min(s.atl,s.cur)*0.85,hi=p.list*1.03,x=v=>(
     ${s.atl<s.cur?`<div class="mk low" style="left:${x(s.atl)}"><span>최저 ${n(s.atl)}</span><i class="pin"></i></div>`:''}
     <div class="mk cur" style="left:${x(s.cur)};--from:${x(p.list)}"><span>지금 ${n(s.cur)}</span><i class="pin"></i></div></div>`}
 
-const FILTERS={cat:Object.values(CAT),plat:['무신사','29CM','브랜드몰'],grade:['진짜 할인','보통','부풀림 의심','데이터 부족']};
+const FILTERS={cat:Object.values(CAT),plat:['데모몰A','데모몰B','데모몰C'],grade:['진짜 할인','보통','부풀림 의심','데이터 부족']};
 const svgList='<svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M1 2h14M1 7h14M1 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 function home(){
   app.innerHTML=`<section class="top"><div><h1>스티커가 몇 장 붙었는지 보세요</h1><p>가격이 내릴 때마다 스티커를 한 장씩 붙였습니다. 정가로 팔린 적 없이 처음부터 할인 스티커만 붙어 있다면 부풀린 할인입니다.</p></div></section>
   <div class="toolbar">
     <button class="listbtn" id="fbtn" aria-expanded="false" aria-controls="fpanel">${svgList}필터<span class="n">2</span></button>
-    <div class="applied"><span>전체 카테고리</span><span>부풀림 의심 숨김</span><span>무신사, 29CM, 브랜드몰</span></div>
+    <div class="applied"><span>전체 카테고리</span><span>부풀림 의심 숨김</span><span>데모몰A, 데모몰B, 데모몰C</span></div>
     <span class="count">${products.length}개 중 ${products.filter(p=>p.s.grade!=='inflated').length}개</span>
     <select class="sortsel" id="sort" aria-label="정렬"><option>실제로 내려간 비율 순</option><option>표시 할인율 순</option><option>낮은 가격 순</option><option>최근 가격 하락 순</option></select>
   </div>

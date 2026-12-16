@@ -158,7 +158,7 @@ function row(p){const s=p.s;return `<div class="row" onclick="location.hash='#/p
 function home(){app.innerHTML=`<section class="intro"><div><h1>정가가 아니라 평소 가격으로 잽니다</h1><p>모든 상품을 같은 줄자에 올렸습니다. 빗금은 쇼핑몰이 주장하는 할인, 초록은 평소보다 실제로 내려간 만큼입니다.</p></div>
   <div class="legend"><b>읽는 법</b><br>빨간 핀은 쇼핑몰이 표시한 정가, 회색 핀은 최근 30일 평소 가격, 검은 핀은 지금 가격, 보라 핀은 수집 이후 최저가입니다.</div></section>
   <div class="controls"><div class="seg">${Object.values(CAT).map((c,i)=>`<button class="${i?'':'on'}">${c}</button>`).join('')}</div>
-  <label class="chk"><input type="checkbox" checked>무신사</label><label class="chk"><input type="checkbox" checked>29CM</label><label class="chk"><input type="checkbox" checked>브랜드몰</label>
+  <label class="chk"><input type="checkbox" checked>데모몰A</label><label class="chk"><input type="checkbox" checked>데모몰B</label><label class="chk"><input type="checkbox" checked>데모몰C</label>
   <label class="chk"><input type="checkbox">부풀림 의심 숨기기</label><span class="sort">정렬: 실제로 내려간 비율</span></div>
   <div class="list">${[...products].sort((a,b)=>b.s.real-a.s.real).map(row).join('')}</div>`}
 function detail(id){const p=P(id),s=p.s;app.innerHTML=`<a class="back" href="#/">목록으로</a>

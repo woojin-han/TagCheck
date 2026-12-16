@@ -16,7 +16,7 @@ create table if not exists public.models (
   is_demo     boolean not null default false,       -- 시뮬레이터가 만든 가상 데이터
   brand       text not null,
   model_name  text not null,
-  style_code  text unique,                 -- 품번 예: DD1391-100
+  style_code  text unique,                 -- 품번 예: DM-SH01-BLK (가상)
   category    text not null,
   created_at  timestamptz not null default now()
 );

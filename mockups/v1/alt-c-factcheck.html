@@ -92,7 +92,7 @@ function home(){const f=products[0],s=f.s;app.innerHTML=`<section class="hero"><
   <div class="claim"><div><small>쇼핑몰 주장</small><span class="big" style="color:var(--sub);text-decoration:line-through;text-decoration-color:var(--accent)">${pct(s.disp)}</span></div><div class="arrow">→</div>
   <div><small>세일체크 확인</small><span class="big g-inflated">${pct(Math.max(0,s.real))}</span></div>${stamp(s)}</div></section>
   <div class="sec"><h2>판정 결과</h2><span>실제 할인율 순</span></div>
-  <div class="filters"><span class="chip on">전체 플랫폼</span><span class="chip">무신사</span><span class="chip">29CM</span><span class="chip">브랜드몰</span><span class="chip">★ 역대 최저가만</span><span class="chip">부풀림 의심 숨기기</span></div>
+  <div class="filters"><span class="chip on">전체 플랫폼</span><span class="chip">데모몰A</span><span class="chip">데모몰B</span><span class="chip">데모몰C</span><span class="chip">★ 역대 최저가만</span><span class="chip">부풀림 의심 숨기기</span></div>
   <div class="grid">${[...products].sort((a,b)=>b.s.real-a.s.real).map(card).join('')}</div>`}
 function detail(id){const p=products.find(x=>x.id==id),s=p.s;
   app.innerHTML=`<a href="#/" style="display:inline-block;margin-top:16px;font-size:13px;color:var(--sub)">← 판정 목록</a><section class="dtop">

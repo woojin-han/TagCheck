@@ -100,7 +100,7 @@ const card=p=>`<div class="card" onclick="location.hash='#/p/${p.id}'">
 function toggle(id,el){wished.has(id)?wished.delete(id):wished.add(id);el.textContent=wished.has(id)?'❤️':'🤍'}
 function home(){app.innerHTML=`<div class="strip"><div class="wrap">오늘 <b>32,410개</b> 수집 · 역대 최저가 <b>1,204개</b> · 부풀림 의심 <b>18%</b> · 마지막 수집 11/29 21:00</div></div>
   <div class="wrap"><div class="tabs">${Object.values(CAT).map((c,i)=>`<span class="tab ${i?'':'on'}">${c}</span>`).join('')}</div>
-  <div class="filters"><span class="chip on">무신사</span><span class="chip on">29CM</span><span class="chip on">브랜드몰</span><span class="chip">★ 역대 최저가만</span><span class="chip on">부풀림 의심 제외</span><span class="sort">실질 할인율 순 ▾</span></div>
+  <div class="filters"><span class="chip on">데모몰A</span><span class="chip on">데모몰B</span><span class="chip on">데모몰C</span><span class="chip">★ 역대 최저가만</span><span class="chip on">부풀림 의심 제외</span><span class="sort">실질 할인율 순 ▾</span></div>
   <div class="grid">${products.map(card).join('')}</div></div>`}
 function detail(id){const p=products.find(x=>x.id==id),s=p.s;
   app.innerHTML=`<div class="wrap"><a class="back" href="#/">← 목록</a><div class="detail">

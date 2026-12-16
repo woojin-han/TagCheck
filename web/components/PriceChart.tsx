@@ -7,7 +7,7 @@ import { md, won } from '@/lib/format';
 /** 글자 폭 어림 (px): 한글은 글자 크기만큼, 숫자·기호는 0.6배 */
 const textW = (t: string, fs: number) => [...t].reduce((s, c) => s + (/[가-힣★]/.test(c) ? fs : fs * 0.62), 0);
 
-/** 날짜별 가격 그래프 (계단식). 정가는 점선, 역대 최저가는 보라 점.
+/** 날짜별 가격 그래프 (계단식). 쿠폰이 있던 날은 쿠폰가(실제로 내는 돈)로 그린다. 정가는 점선, 역대 최저가는 보라 점.
  *  최저가 라벨이 정가 라벨과 겹치면 점 아래로 옮긴다.
  *  그래프 폭을 실제 화면 폭에 맞춰 그려서, 휴대폰에서도 글자가 작아지지 않게 한다. */
 export default function PriceChart({ h, list, w: w0 = 720, ht = 240 }: { h: PricePoint[]; list: number; w?: number; ht?: number }) {
@@ -24,7 +24,7 @@ export default function PriceChart({ h, list, w: w0 = 720, ht = 240 }: { h: Pric
   }, [h.length === 0]); // 기록이 늦게 오면 그때 svg가 생기므로 다시 잰다
   if (h.length === 0) return <p className="empty">가격 기록이 없어요.</p>;
   const pad = 40;
-  const prices = h.map((d) => d.sale_price);
+  const prices = h.map((d) => d.coupon_price ?? d.sale_price); // 판정·역대 최저가와 같은 기준
   const max = Math.max(...prices, list) * 1.05;
   const min = Math.min(...prices) * 0.85;
   const n = h.length;
@@ -61,11 +61,11 @@ export default function PriceChart({ h, list, w: w0 = 720, ht = 240 }: { h: Pric
         </g>
       ))}
       <line x1={pad} x2={w - pad / 2} y1={y(list)} y2={y(list)} stroke="var(--c-list)" strokeDasharray="5 4" strokeWidth="1.5" />
-      <text x={listR} y={listY} textAnchor="end" fontSize="11" fill="var(--c-list)">{listText}</text>
+      <text x={listR} y={listY} textAnchor="end" fontSize="11" fill="var(--c-list)" className="halo">{listText}</text>
       <path d={area} fill="url(#cfill)" />
       <path d={step} fill="none" stroke="var(--c-line)" strokeWidth="2.5" strokeLinejoin="round" />
       <circle cx={x(ai)} cy={y(atl)} r="5" fill="var(--c-low)" stroke="#fff" strokeWidth="2" />
-      <text x={lowX} y={lowY} fontSize="11" fill="var(--c-low)" fontWeight="700">{lowText}</text>
+      <text x={lowX} y={lowY} fontSize="11" fill="var(--c-low)" fontWeight="700" className="halo">{lowText}</text>
       {labels.map((i) => (
         <text key={i} x={x(i)} y={ht - pad + 16} textAnchor="middle" fontSize="10" fill="var(--c-text)">{md(h[i].collected_date)}</text>
       ))}
